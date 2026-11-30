@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
 import {
   getAudit,
   getCarbonAnalysis,
@@ -28,7 +27,7 @@ function getInitialRouteState() {
   return { tab: "overview", fgId: "" };
 }
 
-export default function MonitoringDashboard({ onNavigate }) {
+export default function MonitoringDashboard({ token, user, onLogout }) {
   const initial = getInitialRouteState();
   const [activeTab, setActiveTab] = useState(initial.tab);
   const [selectedFgId, setSelectedFgId] = useState(initial.fgId);
@@ -42,6 +41,17 @@ export default function MonitoringDashboard({ onNavigate }) {
   const [onlyReview, setOnlyReview] = useState(true);
   const [methodology, setMethodology] = useState({ data: null, loading: false, error: null });
 
+  const handleApiError = useCallback(
+    (err, setter) => {
+      if (err?.status === 401 && onLogout) {
+        onLogout();
+        return;
+      }
+      setter({ data: null, loading: false, error: err?.message || "Gagal memuat data" });
+    },
+    [onLogout]
+  );
+
   const loadHealth = useCallback(() => {
     getHealth()
       .then((res) => setHealth(res))
@@ -50,31 +60,34 @@ export default function MonitoringDashboard({ onNavigate }) {
 
   const loadOverview = useCallback(() => {
     setOverview((prev) => ({ ...prev, loading: true, error: null }));
-    getOverview()
+    getOverview(token)
       .then((res) => setOverview({ data: res, loading: false, error: null }))
-      .catch((err) => setOverview({ data: null, loading: false, error: err.message }));
-  }, []);
+      .catch((err) => handleApiError(err, setOverview));
+  }, [token, handleApiError]);
 
   const loadCarbon = useCallback(() => {
     setCarbon((prev) => ({ ...prev, loading: true, error: null }));
-    getCarbonAnalysis()
+    getCarbonAnalysis(token)
       .then((res) => setCarbon({ data: res, loading: false, error: null }))
-      .catch((err) => setCarbon({ data: null, loading: false, error: err.message }));
-  }, []);
+      .catch((err) => handleApiError(err, setCarbon));
+  }, [token, handleApiError]);
 
-  const loadAudit = useCallback((reviewFlag) => {
-    setAuditState((prev) => ({ ...prev, loading: true, error: null }));
-    getAudit(reviewFlag)
-      .then((res) => setAuditState({ data: res, loading: false, error: null }))
-      .catch((err) => setAuditState({ data: null, loading: false, error: err.message }));
-  }, []);
+  const loadAudit = useCallback(
+    (reviewFlag) => {
+      setAuditState((prev) => ({ ...prev, loading: true, error: null }));
+      getAudit(reviewFlag, token)
+        .then((res) => setAuditState({ data: res, loading: false, error: null }))
+        .catch((err) => handleApiError(err, setAuditState));
+    },
+    [token, handleApiError]
+  );
 
   const loadMethodology = useCallback(() => {
     setMethodology((prev) => ({ ...prev, loading: true, error: null }));
-    getMethodology()
+    getMethodology(token)
       .then((res) => setMethodology({ data: res, loading: false, error: null }))
-      .catch((err) => setMethodology({ data: null, loading: false, error: err.message }));
-  }, []);
+      .catch((err) => handleApiError(err, setMethodology));
+  }, [token, handleApiError]);
 
   useEffect(() => {
     loadHealth();
@@ -137,7 +150,7 @@ export default function MonitoringDashboard({ onNavigate }) {
 
   const handleRefreshAll = useCallback(() => {
     setRefreshing(true);
-    refreshCache()
+    refreshCache(token)
       .then((res) => {
         setHealth(res);
         loadOverview();
@@ -145,8 +158,13 @@ export default function MonitoringDashboard({ onNavigate }) {
         if (auditState.data) loadAudit(onlyReview);
         if (methodology.data) loadMethodology();
       })
+      .catch((err) => {
+        if (err?.status === 401 && onLogout) onLogout();
+      })
       .finally(() => setRefreshing(false));
   }, [
+    token,
+    onLogout,
     loadOverview,
     loadCarbon,
     loadAudit,
@@ -169,6 +187,8 @@ export default function MonitoringDashboard({ onNavigate }) {
           health={health}
           refreshing={refreshing}
           onRefresh={handleRefreshAll}
+          user={user}
+          onLogout={onLogout}
         />
 
         <main className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
@@ -193,6 +213,8 @@ export default function MonitoringDashboard({ onNavigate }) {
                 <BatchExplorerPage
                   selectedFgId={selectedFgId}
                   onSelectFgId={handleSelectBatch}
+                  token={token}
+                  onUnauthorized={onLogout}
                 />
               )}
 
@@ -202,6 +224,8 @@ export default function MonitoringDashboard({ onNavigate }) {
                   loading={carbon.loading}
                   error={carbon.error}
                   onOpenBatch={handleOpenBatchFromAnywhere}
+                  token={token}
+                  onUnauthorized={onLogout}
                 />
               )}
 
@@ -228,23 +252,9 @@ export default function MonitoringDashboard({ onNavigate }) {
         </main>
       </div>
 
-      {/* Subtle Read-Only Footer with Operator Portal Link */}
       <footer className="mx-auto mt-10 w-full max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-800/80 pt-5 text-xs text-stone-500">
-          <span>
-            AgroTrace Carbon Passport · Kopi Arabika Gayo Natural · Dashboard Monitoring (Read-Only)
-          </span>
-          <a
-            href="/operator"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate("/operator");
-            }}
-            className="inline-flex items-center gap-1 rounded-lg border border-stone-800 bg-stone-900/60 px-3 py-1.5 text-xs font-medium text-stone-300 transition hover:border-amber-500/40 hover:text-amber-300"
-          >
-            Portal Operator
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
+        <div className="border-t border-stone-800/80 pt-5 text-xs text-stone-500">
+          AgroTrace Carbon Passport · Kopi Arabika Gayo Natural · Dashboard Monitoring Perusahaan
         </div>
       </footer>
     </div>

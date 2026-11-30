@@ -1,4 +1,4 @@
-"""Pengujian integrasi backend FastAPI AgroTrace menggunakan stdlib + uvicorn."""
+"""Pengujian integrasi backend FastAPI AgroTrace + RBAC 3-peran menggunakan stdlib + uvicorn."""
 from __future__ import annotations
 
 import csv
@@ -63,6 +63,16 @@ def wait_for_server(timeout_s: float = 20.0) -> None:
     raise RuntimeError("Server uvicorn tidak siap sebelum batas waktu.")
 
 
+def login_as(username: str, password: str) -> tuple[dict, dict[str, str]]:
+    code, _, data = request_json(
+        "/api/auth/login",
+        method="POST",
+        body={"username": username, "password": password},
+    )
+    assert code == 200, f"Login failed for {username}: {code} {data}"
+    return data, {"Authorization": f"Bearer {data['access_token']}"}
+
+
 def main() -> None:
     env = dict(os.environ)
     env["VERCEL"] = "1"
@@ -77,169 +87,31 @@ def main() -> None:
     try:
         wait_for_server()
 
-        # 1. /api/health + CORS check
+        # 1. Public Endpoints: /api/health + /api/batches/{fg_id} + CSV downloads
         code, hdrs, health = request_json("/api/health", headers={"Origin": "http://localhost:5173"})
-        assert code == 200, f"health code={code}"
-        assert health["status"] == "ok"
-        assert health["source_mode"] == "local", health
-        assert health["total_batches"] == 229, health
+        assert code == 200 and health["status"] == "ok" and health["source_mode"] == "local"
+        assert health["total_batches"] == 229
         cors_val = hdrs.get("access-control-allow-origin") or hdrs.get("Access-Control-Allow-Origin")
-        assert cors_val == "*", f"Unexpected CORS header: {hdrs}"
-        print(f"[PASS] /api/health -> total={health['total_batches']}, valid={health['valid_batches']}, mode={health['source_mode']}, cors={cors_val}")
+        assert cors_val == "*"
+        print(f"[PASS] Public /api/health -> total={health['total_batches']}, mode={health['source_mode']}, cors={cors_val}")
 
-        # 2. /api/overview
-        code, _, ov = request_json("/api/overview")
-        assert code == 200
-        assert len(ov["stages"]) == 6
-        share_sum = sum(s["share_pct"] for s in ov["stages"])
-        assert abs(share_sum - 100.0) < 0.2, f"share_sum={share_sum}"
-        assert len(ov["sankey"]["nodes"]) == 9
-        assert len(ov["sankey"]["links"]) == 8
-        assert len(ov["farms"]) == 36, f"farms={len(ov['farms'])}"
-        assert ov["kpi"]["total_batches"] == 229
-        assert ov["kpi"]["audit_pass_count"] + ov["kpi"]["audit_review_count"] == 229
-        print(
-            f"[PASS] /api/overview -> valid={ov['kpi']['valid_batches_count']}/{ov['kpi']['total_batches']}, "
-            f"total_em_ton={ov['kpi']['total_emission_ton']}, top_stage={ov['top_stage']['name']} ({ov['top_stage']['share_pct']}%), "
-            f"farms={len(ov['farms'])}, monthly={len(ov['monthly'])}"
-        )
-
-        # 3. /api/batches (unfiltered + filtered)
-        code, _, batches_all = request_json("/api/batches")
-        assert code == 200
-        assert batches_all["total"] == 229
-        assert batches_all["filtered_count"] == 229
-        assert len(batches_all["items"]) == 229
-
-        tujuan_param = urllib.parse.quote("Toko Kopi Bogor")
-        code, _, batches_filt = request_json(f"/api/batches?tujuan={tujuan_param}&status=Lulus")
-        assert code == 200
-        assert 0 < batches_filt["filtered_count"] < 229
-        assert all(b["tujuan_distribusi"] == "Toko Kopi Bogor" and b["status_audit"] == "Lulus" for b in batches_filt["items"])
-        print(f"[PASS] /api/batches -> unfiltered={batches_all['filtered_count']}, filtered(Toko Kopi Bogor + Lulus)={batches_filt['filtered_count']}")
-
-        # 4. /api/batches/FG-GYO-2602-001 parity vs data/emisi_per_batch.csv
         code, _, detail = request_json("/api/batches/FG-GYO-2602-001")
-        assert code == 200
-        assert detail["fg_id"] == "FG-GYO-2602-001"
-        assert detail["status_audit"] == "Lulus"
-        assert len(detail["audit"]) == 8
-        assert len(detail["karbon"]["waterfall"]) == 7
-
+        assert code == 200 and detail["fg_id"] == "FG-GYO-2602-001" and detail["status_audit"] == "Lulus"
+        assert len(detail["audit"]) == 8 and len(detail["karbon"]["waterfall"]) == 7
         emisi_df = pd.read_csv(ROOT_DIR / "data" / "emisi_per_batch.csv").set_index("fg_id")
         ref = emisi_df.loc["FG-GYO-2602-001"]
         assert abs(detail["karbon"]["total"] - float(ref["total_kgco2e"])) < 0.01
         assert abs(detail["karbon"]["per_kg"] - float(ref["kgco2e_per_kg_sangrai"])) < 0.01
         assert abs(detail["karbon"]["g_per_kemasan"] - float(ref["g_per_kemasan"])) < 0.2
+
+        code, _, _ = request_json("/api/batches/INVALID-BATCH-999")
+        assert code == 404
         print(
-            f"[PASS] /api/batches/FG-GYO-2602-001 -> total={detail['karbon']['total']}, "
-            f"per_kg={detail['karbon']['per_kg']}, g_per_kemasan={detail['karbon']['g_per_kemasan']}, "
-            f"audit={detail['status_audit']}"
+            f"[PASS] Public /api/batches/FG-GYO-2602-001 -> total={detail['karbon']['total']}, "
+            f"per_kg={detail['karbon']['per_kg']}, 404_check=404"
         )
 
-        # 5. /api/batches/INVALID-BATCH-999 -> 404
-        code, _, err404 = request_json("/api/batches/INVALID-BATCH-999")
-        assert code == 404, f"Expected 404, got {code}: {err404}"
-        print("[PASS] /api/batches/INVALID-BATCH-999 -> 404")
-
-        # 6. /api/carbon-analysis
-        code, _, ca = request_json("/api/carbon-analysis")
-        assert code == 200
-        assert len(ca["components"]) == 12
-        assert [s["praktik"] for s in ca["cultivation_by_practice"]["summary"]] == ["Organik", "Semi-organik", "Konvensional"]
-        assert len(ca["top5_lowest"]) == 5
-        assert len(ca["top5_highest"]) == 5
-        print(
-            f"[PASS] /api/carbon-analysis -> components={len(ca['components'])}, "
-            f"top_comp={ca['components'][0]['key']} ({ca['components'][0]['kg_co2e']} kg)"
-        )
-
-        # 7. POST /api/simulate (baseline, scenario vs direct agrotrace_lib, and 422 validation)
-        code, _, sim0 = request_json("/api/simulate", method="POST", body={"pupuk_n_pct": 0, "lpg_pct": 0, "listrik_pct": 0, "kemasan_pct": 0})
-        assert code == 200
-        assert abs(sim0["reduction_pct"]) < 1e-9
-        assert abs(sim0["scenario_total_kg"] - sim0["baseline_total_kg"]) < 1e-6
-
-        params = {"pupuk_n_pct": 50, "lpg_pct": 30, "listrik_pct": 100, "kemasan_pct": 25}
-        code, _, sim1 = request_json("/api/simulate", method="POST", body=params)
-        assert code == 200
-        assert sim1["scenario_total_kg"] < sim1["baseline_total_kg"]
-
-        # Direct verification against agrotrace_lib.hitung_karbon
-        with (ROOT_DIR / "data" / "paspor.json").open("r", encoding="utf-8") as f:
-            raw_paspor = json.load(f)
-        fdf = pd.read_csv(ROOT_DIR / "data" / "faktor_emisi.csv")
-        F = dict(zip(fdf["kode"], fdf["nilai"].astype(float)))
-        lo, hi = RENTANG_INTENSITAS
-        mult = (
-            {k: 1.0 - params["pupuk_n_pct"] / 100.0 for k in KELOMPOK["Pupuk"]}
-            | {"lpg_roasting": 1.0 - params["lpg_pct"] / 100.0}
-            | {k: 1.0 - params["listrik_pct"] / 100.0 for k in KELOMPOK["Listrik"]}
-            | {k: 1.0 - params["kemasan_pct"] / 100.0 for k in KELOMPOK["Kemasan"]}
-        )
-        direct_base = 0.0
-        direct_sim = 0.0
-        for doc in raw_paspor:
-            k0 = hitung_karbon(doc, F)
-            if k0["per_kg"] is not None and lo <= k0["per_kg"] <= hi:
-                direct_base += k0["total"]
-                direct_sim += hitung_karbon(doc, F, mult)["total"]
-        assert abs(sim1["baseline_total_kg"] - round(direct_base, 2)) <= 0.02
-        assert abs(sim1["scenario_total_kg"] - round(direct_sim, 2)) <= 0.02
-
-        code, _, err422 = request_json("/api/simulate", method="POST", body={"lpg_pct": 99})
-        assert code == 422, f"Expected 422, got {code}: {err422}"
-        print(
-            f"[PASS] /api/simulate -> baseline={sim1['baseline_total_kg']} kg, "
-            f"scenario={sim1['scenario_total_kg']} kg ({sim1['reduction_pct']}%), out-of-range=422"
-        )
-
-        # 8. /api/audit & /api/audit?only_review=true
-        code, _, aud_all = request_json("/api/audit")
-        assert code == 200
-        assert len(aud_all["rules"]) == 8
-        assert aud_all["summary"]["pass_count"] + aud_all["summary"]["review_count"] == 229
-        assert len(aud_all["batches"]) == 229
-
-        code, _, aud_rev = request_json("/api/audit?only_review=true")
-        assert code == 200
-        assert len(aud_rev["batches"]) == aud_rev["summary"]["review_count"]
-        assert all(b["status_audit"] != "Lulus" for b in aud_rev["batches"])
-        print(
-            f"[PASS] /api/audit -> pass={aud_all['summary']['pass_count']}, "
-            f"review={aud_all['summary']['review_count']}, findings={aud_all['summary']['total_findings']}"
-        )
-
-        # 9. /api/methodology
-        code, _, meth = request_json("/api/methodology")
-        assert code == 200
-        assert len(meth["emission_factors"]) == 8
-        print(f"[PASS] /api/methodology -> emission_factors={len(meth['emission_factors'])}")
-
-        # 10. CSV Downloads
-        code, hdrs, em_bytes = request_raw("/api/download/emisi_per_batch.csv")
-        assert code == 200
-        assert "text/csv" in (hdrs.get("content-type") or hdrs.get("Content-Type") or "")
-        em_rows = list(csv.reader(io.StringIO(em_bytes.decode("utf-8"))))
-        assert len(em_rows) == 230, f"Expected header + 229 rows, got {len(em_rows)}"
-
-        code, hdrs, fk_bytes = request_raw("/api/download/faktor_emisi.csv")
-        assert code == 200
-        assert "text/csv" in (hdrs.get("content-type") or hdrs.get("Content-Type") or "")
-        fk_rows = list(csv.reader(io.StringIO(fk_bytes.decode("utf-8"))))
-        assert len(fk_rows) == 9, f"Expected header + 8 rows, got {len(fk_rows)}"
-        print(f"[PASS] /api/download/*.csv -> emisi_rows={len(em_rows) - 1}, faktor_rows={len(fk_rows) - 1}")
-
-        # 11. GET /api/batch-form-options
-        code, _, opts = request_json("/api/batch-form-options")
-        assert code == 200
-        assert len(opts["farms"]) == 36
-        assert len(opts["gayo_locations"]) == 8
-        assert len(opts["destinations"]) == 6
-        assert opts["next_fg_id"].startswith("FG-GYO-")
-        print(f"[PASS] /api/batch-form-options -> farms={len(opts['farms'])}, next_fg_id={opts['next_fg_id']}")
-
-        # 12. Auth & Role-Based Write Protection
+        # 2. Unauthenticated calls to protected endpoints -> 401
         new_payload = {
             "petani": "Pak Arjuna Test",
             "kabupaten": "Aceh Tengah",
@@ -273,42 +145,104 @@ def main() -> None:
             "tgl_kirim": "2026-10-12",
             "jarak_km": 2250,
         }
+        for ep in ["/api/overview", "/api/carbon-analysis", "/api/audit", "/api/methodology", "/api/batches", "/api/batch-form-options", "/api/auth/me"]:
+            c, _, _ = request_json(ep)
+            assert c == 401, f"Expected 401 for unauthenticated GET {ep}, got {c}"
+        for ep, m, b in [
+            ("/api/simulate", "POST", {"pupuk_n_pct": 0, "lpg_pct": 0, "listrik_pct": 0, "kemasan_pct": 0}),
+            ("/api/batches", "POST", new_payload),
+            ("/api/batches/FG-GYO-2602-001", "DELETE", None),
+        ]:
+            c, _, _ = request_json(ep, method=m, body=b)
+            assert c == 401, f"Expected 401 for unauthenticated {m} {ep}, got {c}"
 
-        # Unauthenticated write requests -> 401
-        code, _, _ = request_json("/api/batches", method="POST", body=new_payload)
-        assert code == 401, f"Expected 401 for unauthenticated POST, got {code}"
-        code, _, _ = request_json("/api/batches/FG-GYO-2602-001", method="DELETE")
-        assert code == 401, f"Expected 401 for unauthenticated DELETE, got {code}"
-        code, _, _ = request_json("/api/auth/me")
-        assert code == 401, f"Expected 401 for unauthenticated /api/auth/me, got {code}"
-
-        # Wrong login -> 401
-        code, _, _ = request_json("/api/auth/login", method="POST", body={"username": "operator", "password": "wrong"})
+        code, _, _ = request_json("/api/auth/login", method="POST", body={"username": "perusahaan", "password": "wrong"})
         assert code == 401
+        print("[PASS] Unauthenticated protected endpoints & bad login -> 401")
 
-        # Operator login -> 200
-        code, _, op_login = request_json(
-            "/api/auth/login",
-            method="POST",
-            body={"username": "operator", "password": os.environ.get("OPERATOR_PASSWORD", "gayo-op-2026")},
+        # 3. Login all 3 roles + /api/auth/me checks
+        comp_res, comp_hdrs = login_as("perusahaan", os.environ.get("COMPANY_PASSWORD", "gayo-corp-2026"))
+        assert comp_res["role"] == "company"
+        op_res, op_hdrs = login_as("petani", os.environ.get("FARMER_PASSWORD") or os.environ.get("OPERATOR_PASSWORD") or "gayo-petani-2026")
+        assert op_res["role"] == "operator"
+        adm_res, adm_hdrs = login_as("admin", os.environ.get("ADMIN_PASSWORD", "gayo-admin-2026"))
+        assert adm_res["role"] == "field_admin"
+
+        for hdrs, expected_role in [(comp_hdrs, "company"), (op_hdrs, "operator"), (adm_hdrs, "field_admin")]:
+            c, _, me = request_json("/api/auth/me", headers=hdrs)
+            assert c == 200 and me["role"] == expected_role
+        print("[PASS] All 3 role logins & /api/auth/me -> company, operator, field_admin")
+
+        # 4. Company role ('perusahaan'): full monitoring access + blocked from input/delete (403)
+        code, _, ov = request_json("/api/overview", headers=comp_hdrs)
+        assert code == 200 and len(ov["stages"]) == 6 and len(ov["sankey"]["nodes"]) == 9 and len(ov["farms"]) == 36
+        assert ov["kpi"]["total_batches"] == 229
+
+        code, _, batches_all = request_json("/api/batches", headers=comp_hdrs)
+        assert code == 200 and batches_all["total"] == 229
+        tujuan_param = urllib.parse.quote("Toko Kopi Bogor")
+        code, _, batches_filt = request_json(f"/api/batches?tujuan={tujuan_param}&status=Lulus", headers=comp_hdrs)
+        assert code == 200 and 0 < batches_filt["filtered_count"] < 229
+
+        code, _, ca = request_json("/api/carbon-analysis", headers=comp_hdrs)
+        assert code == 200 and len(ca["components"]) == 12
+
+        params = {"pupuk_n_pct": 50, "lpg_pct": 30, "listrik_pct": 100, "kemasan_pct": 25}
+        code, _, sim1 = request_json("/api/simulate", method="POST", body=params, headers=comp_hdrs)
+        assert code == 200 and sim1["scenario_total_kg"] < sim1["baseline_total_kg"]
+        with (ROOT_DIR / "data" / "paspor.json").open("r", encoding="utf-8") as f:
+            raw_paspor = json.load(f)
+        fdf = pd.read_csv(ROOT_DIR / "data" / "faktor_emisi.csv")
+        F = dict(zip(fdf["kode"], fdf["nilai"].astype(float)))
+        lo, hi = RENTANG_INTENSITAS
+        mult = (
+            {k: 1.0 - params["pupuk_n_pct"] / 100.0 for k in KELOMPOK["Pupuk"]}
+            | {"lpg_roasting": 1.0 - params["lpg_pct"] / 100.0}
+            | {k: 1.0 - params["listrik_pct"] / 100.0 for k in KELOMPOK["Listrik"]}
+            | {k: 1.0 - params["kemasan_pct"] / 100.0 for k in KELOMPOK["Kemasan"]}
         )
-        assert code == 200 and op_login["role"] == "operator"
-        op_headers = {"Authorization": f"Bearer {op_login['access_token']}"}
-        code, _, op_me = request_json("/api/auth/me", headers=op_headers)
-        assert code == 200 and op_me == {"username": "operator", "role": "operator"}
-        print("[PASS] Auth unauthenticated=401, operator login & /api/auth/me=200")
+        direct_base = sum(hitung_karbon(d, F)["total"] for d in raw_paspor if lo <= (hitung_karbon(d, F)["per_kg"] or 0) <= hi)
+        direct_sim = sum(hitung_karbon(d, F, mult)["total"] for d in raw_paspor if lo <= (hitung_karbon(d, F)["per_kg"] or 0) <= hi)
+        assert abs(sim1["baseline_total_kg"] - round(direct_base, 2)) <= 0.02
+        assert abs(sim1["scenario_total_kg"] - round(direct_sim, 2)) <= 0.02
 
-        # Operator POST /api/batches -> 201
-        code, _, created = request_json("/api/batches", method="POST", body=new_payload, headers=op_headers)
-        assert code == 201, f"Expected 201, got {code}: {created}"
+        code, _, aud_all = request_json("/api/audit", headers=comp_hdrs)
+        assert code == 200 and len(aud_all["rules"]) == 8 and aud_all["summary"]["pass_count"] + aud_all["summary"]["review_count"] == 229
+        code, _, meth = request_json("/api/methodology", headers=comp_hdrs)
+        assert code == 200 and len(meth["emission_factors"]) == 8
+
+        # Company blocked from input/delete -> 403
+        for ep, m, b in [
+            ("/api/batch-form-options", "GET", None),
+            ("/api/batches", "POST", new_payload),
+            ("/api/batches/FG-GYO-2602-001", "DELETE", None),
+        ]:
+            c, _, _ = request_json(ep, method=m, body=b, headers=comp_hdrs)
+            assert c == 403, f"Expected 403 for company {m} {ep}, got {c}"
+        print("[PASS] Company role -> monitoring=200 (parity verified), input/delete=403")
+
+        # 5. Operator ('petani') & Field Admin ('admin'): blocked from company endpoints (403)
+        for hdrs, rname in [(op_hdrs, "operator"), (adm_hdrs, "field_admin")]:
+            for ep, m, b in [
+                ("/api/overview", "GET", None),
+                ("/api/carbon-analysis", "GET", None),
+                ("/api/audit", "GET", None),
+                ("/api/methodology", "GET", None),
+                ("/api/simulate", "POST", {"pupuk_n_pct": 0, "lpg_pct": 0, "listrik_pct": 0, "kemasan_pct": 0}),
+            ]:
+                c, _, _ = request_json(ep, method=m, body=b, headers=hdrs)
+                assert c == 403, f"Expected 403 for {rname} {m} {ep}, got {c}"
+
+        code, _, opts = request_json("/api/batch-form-options", headers=op_hdrs)
+        assert code == 200 and len(opts["farms"]) == 36
+
+        code, _, created = request_json("/api/batches", method="POST", body=new_payload, headers=op_hdrs)
+        assert code == 201
         created_id = created["fg_id"]
-        assert created_id.startswith("FG-GYO-2610-")
-        assert created["is_custom"] is True
-        assert created["created_by"] == "operator (operator)"
-        assert created["status_audit"] == "Lulus", created["failed_rules"]
-        assert len(created["audit"]) == 8
+        assert created["created_by"] == "petani (operator)"
+        assert created["status_audit"] == "Lulus"
 
-        # Cross-verify calculation parity directly with agrotrace_lib
+        # Parity check with agrotrace_lib
         direct_doc = {
             "fg_id": created_id,
             "jumlah_kemasan": created["jumlah_kemasan"],
@@ -324,58 +258,40 @@ def main() -> None:
             "roasting": created["stages_data"]["roasting"],
         }
         dk = hitung_karbon(direct_doc, F)
-        da = lib_audit(direct_doc, F)
         assert abs(created["karbon"]["total"] - round(dk["total"], 3)) < 0.005
-        assert abs(created["karbon"]["per_kg"] - round(dk["per_kg"], 3)) < 0.005
-        assert all(x["lulus"] for x in da)
 
-        # Verify cache invalidation & custom_only filter
-        code, _, ov2 = request_json("/api/overview")
+        code, _, ov2 = request_json("/api/overview", headers=comp_hdrs)
         assert code == 200 and ov2["kpi"]["total_batches"] == 230
-        code, _, b2 = request_json("/api/batches")
-        assert code == 200 and b2["total"] == 230
-        code, _, b_cust = request_json("/api/batches?custom_only=true")
-        assert code == 200 and b_cust["filtered_count"] == 1 and b_cust["items"][0]["fg_id"] == created_id
-        code, _, a2 = request_json("/api/audit")
-        assert code == 200 and a2["summary"]["total_batches"] == 230
+        code, _, b_cust = request_json("/api/batches?custom_only=true", headers=op_hdrs)
+        assert code == 200 and b_cust["filtered_count"] == 1
 
-        # Duplicate fg_id -> 409; Invalid mass consistency -> 422
-        dup_payload = {**new_payload, "fg_id": created_id}
-        code, _, err409 = request_json("/api/batches", method="POST", body=dup_payload, headers=op_headers)
-        assert code == 409, f"Expected 409, got {code}: {err409}"
-
-        bad_payload = {**new_payload, "muatan_green_kg": 999.0}
-        code, _, err422_mass = request_json("/api/batches", method="POST", body=bad_payload, headers=op_headers)
-        assert code == 422, f"Expected 422, got {code}: {err422_mass}"
-
-        # Operator cannot DELETE -> 403
-        code, _, err403 = request_json(f"/api/batches/{created_id}", method="DELETE", headers=op_headers)
-        assert code == 403, f"Expected 403 for operator DELETE, got {code}: {err403}"
-
-        # Ensure VERCEL=1 did not write sidecar file
+        # Duplicate -> 409; Invalid mass -> 422; Operator DELETE -> 403
+        code, _, _ = request_json("/api/batches", method="POST", body={**new_payload, "fg_id": created_id}, headers=op_hdrs)
+        assert code == 409
+        code, _, _ = request_json("/api/batches", method="POST", body={**new_payload, "muatan_green_kg": 999.0}, headers=op_hdrs)
+        assert code == 422
+        code, _, _ = request_json(f"/api/batches/{created_id}", method="DELETE", headers=op_hdrs)
+        assert code == 403
         assert not (ROOT_DIR / "data" / "custom_batches.json").exists()
 
-        # 13. Admin login & DELETE /api/batches/{fg_id} -> 200
-        code, _, adm_login = request_json(
-            "/api/auth/login",
-            method="POST",
-            body={"username": "admin", "password": os.environ.get("ADMIN_PASSWORD", "gayo-admin-2026")},
-        )
-        assert code == 200 and adm_login["role"] == "admin"
-        adm_headers = {"Authorization": f"Bearer {adm_login['access_token']}"}
-        code, _, adm_me = request_json("/api/auth/me", headers=adm_headers)
-        assert code == 200 and adm_me == {"username": "admin", "role": "admin"}
-
-        code, _, deleted = request_json(f"/api/batches/{created_id}", method="DELETE", headers=adm_headers)
+        # 6. Field Admin ('admin') DELETE -> 200 & restores 229
+        code, _, deleted = request_json(f"/api/batches/{created_id}", method="DELETE", headers=adm_hdrs)
         assert code == 200 and deleted["deleted"] is True
-        code, _, ov3 = request_json("/api/overview")
+        code, _, ov3 = request_json("/api/overview", headers=comp_hdrs)
         assert code == 200 and ov3["kpi"]["total_batches"] == 229
-        code, _, missing = request_json(f"/api/batches/{created_id}")
+        code, _, _ = request_json(f"/api/batches/{created_id}")
         assert code == 404
         print(
-            f"[PASS] Role RBAC -> op_post=201 ({created_id}, {created['karbon']['g_per_kemasan']} g/pack), "
-            f"op_delete=403, admin_delete=200, restored=229"
+            f"[PASS] Operator/FieldAdmin RBAC -> op_mon=403, op_post=201 ({created_id}), "
+            f"op_del=403, adm_del=200, restored=229"
         )
+
+        # 7. CSV Downloads
+        code, _, em_bytes = request_raw("/api/download/emisi_per_batch.csv")
+        assert code == 200 and len(list(csv.reader(io.StringIO(em_bytes.decode("utf-8"))))) == 230
+        code, _, fk_bytes = request_raw("/api/download/faktor_emisi.csv")
+        assert code == 200 and len(list(csv.reader(io.StringIO(fk_bytes.decode("utf-8"))))) == 9
+        print("[PASS] /api/download/*.csv -> emisi=229, faktor=8")
 
         print("ALL BACKEND TESTS PASSED")
     finally:

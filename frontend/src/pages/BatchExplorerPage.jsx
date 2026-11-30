@@ -22,7 +22,7 @@ import EChartBox from "../components/charts/EChartBox";
 import PassportCard3D from "../components/three/PassportCard3D";
 import { STAGE_COLORS, fm, fmtDate } from "../utils/format";
 
-export default function BatchExplorerPage({ selectedFgId, onSelectFgId }) {
+export default function BatchExplorerPage({ selectedFgId, onSelectFgId, token, onUnauthorized }) {
   const [batchList, setBatchList] = useState([]);
   const [destinations, setDestinations] = useState([]);
   const [tujuanFilter, setTujuanFilter] = useState("Semua");
@@ -44,7 +44,7 @@ export default function BatchExplorerPage({ selectedFgId, onSelectFgId }) {
   // Load filterable batch list
   useEffect(() => {
     let active = true;
-    getBatches({ tujuan: tujuanFilter, status: statusFilter, search: searchQuery })
+    getBatches({ tujuan: tujuanFilter, status: statusFilter, search: searchQuery }, token)
       .then((res) => {
         if (!active) return;
         setBatchList(res.items || []);
@@ -54,12 +54,17 @@ export default function BatchExplorerPage({ selectedFgId, onSelectFgId }) {
         }
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (!active) return;
+        if (err.status === 401 && onUnauthorized) {
+          onUnauthorized();
+          return;
+        }
+        setError(err.message);
       });
     return () => {
       active = false;
     };
-  }, [tujuanFilter, statusFilter, searchQuery]);
+  }, [tujuanFilter, statusFilter, searchQuery, token]);
 
   // Load selected batch detail
   useEffect(() => {

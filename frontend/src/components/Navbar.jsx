@@ -9,6 +9,8 @@ import {
   BookOpen,
   RefreshCw,
   Database,
+  LogOut,
+  UserCheck,
 } from "lucide-react";
 
 const TABS = [
@@ -25,6 +27,8 @@ export default function Navbar({
   health,
   refreshing,
   onRefresh,
+  user,
+  onLogout,
 }) {
   const isMongo = health?.source_mode === "mongodb";
 
@@ -79,8 +83,14 @@ export default function Navbar({
           })}
         </nav>
 
-        {/* Source indicator + Refresh */}
-        <div className="flex items-center gap-2">
+        {/* Role badge + Source indicator + Refresh + Logout */}
+        <div className="flex flex-wrap items-center gap-2">
+          {user && (
+            <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+              <UserCheck className="h-3 w-3" />
+              <span>{user.label || "Manajemen Perusahaan"}</span>
+            </div>
+          )}
           <div
             title={health?.source_label || "Memuat status sumber data"}
             className={`hidden md:flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
@@ -101,6 +111,16 @@ export default function Navbar({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
           </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-1 rounded-xl border border-stone-700/80 bg-stone-900/80 px-2.5 py-1.5 text-xs font-medium text-stone-300 transition hover:border-terracotta-500/50 hover:text-red-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Keluar</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

@@ -2,23 +2,17 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowUpRight,
   CheckCircle2,
   Coffee,
   Download,
   ExternalLink,
-  Eye,
-  EyeOff,
   History,
   Loader2,
-  Lock,
   LogOut,
   Package,
   PlusCircle,
   QrCode,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   Sprout,
   Trash2,
@@ -29,15 +23,11 @@ import {
 import {
   createBatch,
   deleteBatch,
-  getAuthMe,
   getBatchDetail,
   getBatchFormOptions,
   getBatches,
-  loginAuth,
 } from "../api/client";
 import { fm, fmtDate } from "../utils/format";
-
-const TOKEN_STORAGE_KEY = "agrotrace_auth_token";
 
 function addDays(isoDate, days) {
   if (!isoDate) return "";
@@ -179,20 +169,7 @@ function QrPreviewBox({ fgId, qrPayload }) {
   );
 }
 
-export default function OperatorPortalPage({ onNavigate }) {
-  const [token, setToken] = useState(() =>
-    typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) || "" : ""
-  );
-  const [user, setUser] = useState(null);
-  const [checkingAuth, setCheckingAuth] = useState(Boolean(token));
-
-  // Login form state
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState("");
-
+export default function OperatorPortalPage({ token, user, onLogout }) {
   // Portal workspace state
   const [mobilePane, setMobilePane] = useState("form");
   const [step, setStep] = useState(0);
@@ -209,41 +186,9 @@ export default function OperatorPortalPage({ onNavigate }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [deletingId, setDeletingId] = useState("");
 
-  const clearSession = useCallback(() => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-    setToken("");
-    setUser(null);
-    setLastCreated(null);
-  }, []);
-
-  // Validate saved token on load
-  useEffect(() => {
-    if (!token) {
-      setCheckingAuth(false);
-      return undefined;
-    }
-    let active = true;
-    setCheckingAuth(true);
-    getAuthMe(token)
-      .then((res) => {
-        if (!active) return;
-        setUser(res);
-        setCheckingAuth(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        clearSession();
-        setCheckingAuth(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, clearSession]);
-
   const loadWorkspaceData = useCallback(() => {
-    getBatchFormOptions()
+    if (!token) return;
+    getBatchFormOptions(token)
       .then((res) => {
         setOptions(res);
         setForm((prev) => {
@@ -266,41 +211,27 @@ export default function OperatorPortalPage({ onNavigate }) {
           return prev;
         });
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (err?.status === 401 && onLogout) onLogout();
+      });
 
     setLoadingHistory(true);
-    getBatches({ customOnly: true })
+    getBatches({ customOnly: true }, token)
       .then((res) => {
         setCustomBatches(res.items || []);
         setLoadingHistory(false);
       })
-      .catch(() => setLoadingHistory(false));
-  }, []);
+      .catch((err) => {
+        setLoadingHistory(false);
+        if (err?.status === 401 && onLogout) onLogout();
+      });
+  }, [token, onLogout]);
 
   useEffect(() => {
-    if (user) {
+    if (user && token) {
       loadWorkspaceData();
     }
-  }, [user, loadWorkspaceData]);
-
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    setLoginError("");
-    setLoginLoading(true);
-    try {
-      const res = await loginAuth(username, password);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
-      }
-      setToken(res.access_token);
-      setUser({ username: res.username, role: res.role });
-      setPassword("");
-    } catch (err) {
-      setLoginError(err.message || "Login gagal");
-    } finally {
-      setLoginLoading(false);
-    }
-  };
+  }, [user, token, loadWorkspaceData]);
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -476,8 +407,7 @@ export default function OperatorPortalPage({ onNavigate }) {
       loadWorkspaceData();
     } catch (err) {
       if (err.status === 401) {
-        clearSession();
-        setLoginError("Sesi login kedaluwarsa. Silakan masuk kembali.");
+        if (onLogout) onLogout();
         return;
       }
       setFormError(err.message || "Gagal menyimpan batch baru");
@@ -510,8 +440,7 @@ export default function OperatorPortalPage({ onNavigate }) {
       loadWorkspaceData();
     } catch (err) {
       if (err.status === 401) {
-        clearSession();
-        setLoginError("Sesi login kedaluwarsa. Silakan masuk kembali.");
+        if (onLogout) onLogout();
       } else {
         setFormError(err.message || "Gagal menghapus batch");
       }
@@ -523,6 +452,7 @@ export default function OperatorPortalPage({ onNavigate }) {
   const inputCls =
     "w-full rounded-xl border border-stone-700/80 bg-stone-900/90 px-3 py-2 text-xs text-stone-100 placeholder:text-stone-500 focus:border-amber-500 focus:outline-none";
   const labelCls = "mb-1 block text-[11px] font-medium text-stone-400";
+  const isFieldAdmin = user?.role === "field_admin";
 
   return (
     <div className="min-h-screen pb-12">
@@ -536,11 +466,11 @@ export default function OperatorPortalPage({ onNavigate }) {
             <div>
               <div className="flex items-center gap-2 text-sm font-bold text-stone-100">
                 <span>AgroTrace</span>
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300 border border-amber-500/30">
-                  Portal Operator
+                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 border border-emerald-500/30">
+                  Pencatatan Lapangan
                 </span>
               </div>
-              <p className="text-[11px] text-stone-400">Pencatatan Lapangan & Manajemen Batch</p>
+              <p className="text-[11px] text-stone-400">Input Data Kebun, Roasting, & Paspor QR</p>
             </div>
           </div>
 
@@ -549,136 +479,30 @@ export default function OperatorPortalPage({ onNavigate }) {
               <>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                    user.role === "admin"
+                    isFieldAdmin
                       ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
                       : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                   }`}
                 >
                   <UserCheck className="h-3 w-3" />
-                  {user.role === "admin" ? "Admin Perusahaan" : "Operator Lapangan"} · @{user.username}
+                  {isFieldAdmin ? "Admin Lapangan" : "Petani / Operator Lapangan"} · @{user.username}
                 </span>
                 <button
                   type="button"
-                  onClick={clearSession}
-                  className="inline-flex items-center gap-1 rounded-xl border border-stone-700 bg-stone-900 px-2.5 py-1.5 text-xs text-stone-300 hover:border-terracotta-500/50 hover:text-red-300"
+                  onClick={onLogout}
+                  className="inline-flex items-center gap-1 rounded-xl border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-300 hover:border-terracotta-500/50 hover:text-red-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Keluar
                 </button>
               </>
             )}
-
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("/");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-700 bg-stone-900/80 px-3 py-1.5 text-xs font-semibold text-stone-200 hover:border-amber-500/40 hover:text-amber-300"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Dashboard Monitoring
-            </a>
           </div>
         </div>
       </header>
 
       <main className="mx-auto mt-6 max-w-6xl px-4">
-        {checkingAuth ? (
-          <div className="glass-card mx-auto mt-14 max-w-md rounded-2xl p-8 text-center">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-400" />
-            <p className="mt-3 text-xs text-stone-400">Memeriksa sesi autentikasi...</p>
-          </div>
-        ) : !user ? (
-          /* LOGIN VIEW */
-          <div className="mx-auto mt-10 max-w-md">
-            <div className="glass-card rounded-2xl border border-amber-500/25 p-6 sm:p-7 space-y-5">
-              <div className="text-center space-y-2">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/35">
-                  <Lock className="h-6 w-6 text-amber-400" />
-                </div>
-                <h1 className="text-xl font-extrabold text-stone-50">Masuk Portal Operator</h1>
-                <p className="text-xs text-stone-400">
-                  Khusus operator kebun/roastery dan admin untuk pencatatan batch kopi baru ke
-                  sistem AgroTrace.
-                </p>
-              </div>
-
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
-                <div>
-                  <label className={labelCls}>Username</label>
-                  <input
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="operator atau admin"
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPass ? "text" : "password"}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan password"
-                      className={`${inputCls} pr-9`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPass((v) => !v)}
-                      className="absolute right-2.5 top-2 text-stone-400 hover:text-stone-200"
-                    >
-                      {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {loginError && (
-                  <div className="rounded-xl border border-terracotta-500/45 bg-terracotta-500/15 px-3 py-2 text-xs text-red-200">
-                    {loginError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loginLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 px-4 py-2.5 text-sm font-bold text-stone-950 shadow-glow hover:brightness-110 disabled:opacity-60"
-                >
-                  {loginLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Memverifikasi...
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-4 w-4" />
-                      Masuk Portal
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-3 text-[11px] leading-relaxed text-stone-400">
-                <div>
-                  • <strong className="text-emerald-300">operator</strong>: menginput batch baru dan
-                  mencetak QR paspor.
-                </div>
-                <div>
-                  • <strong className="text-amber-300">admin</strong>: menginput batch baru serta
-                  menghapus batch uji/demo.
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* AUTHENTICATED WORKSPACE */
-          <div className="space-y-5">
+        <div className="space-y-5">
             {/* Mobile Switcher (< lg) */}
             <div className="grid grid-cols-2 gap-2 lg:hidden">
               <button
@@ -736,14 +560,12 @@ export default function OperatorPortalPage({ onNavigate }) {
                       <div className="flex flex-wrap gap-2">
                         <a
                           href={`/?batch=${encodeURIComponent(lastCreated.fg_id)}`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigate(`/?batch=${encodeURIComponent(lastCreated.fg_id)}`);
-                          }}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 px-3.5 py-2 text-xs font-bold text-stone-950"
                         >
-                          Buka di Dashboard
-                          <ArrowUpRight className="h-3.5 w-3.5" />
+                          Lihat Paspor Publik
+                          <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                         <button
                           type="button"
@@ -1561,17 +1383,15 @@ export default function OperatorPortalPage({ onNavigate }) {
 
                               <a
                                 href={`/?batch=${encodeURIComponent(item.fg_id)}`}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  onNavigate(`/?batch=${encodeURIComponent(item.fg_id)}`);
-                                }}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20"
                               >
-                                Buka di Dashboard
+                                Lihat Paspor Publik
                                 <ExternalLink className="h-3 w-3" />
                               </a>
 
-                              {user.role === "admin" && (
+                              {isFieldAdmin && (
                                 <div className="ml-auto flex items-center gap-1">
                                   {confirmDeleteId === item.fg_id ? (
                                     <>
@@ -1615,7 +1435,6 @@ export default function OperatorPortalPage({ onNavigate }) {
               </div>
             </div>
           </div>
-        )}
       </main>
     </div>
   );

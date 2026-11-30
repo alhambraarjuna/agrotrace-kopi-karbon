@@ -19,7 +19,7 @@ const DEFAULT_SLIDERS = {
   kemasan_pct: 0,
 };
 
-export default function CarbonAnalysisPage({ data, loading, error, onOpenBatch }) {
+export default function CarbonAnalysisPage({ data, loading, error, onOpenBatch, token, onUnauthorized }) {
   const [sliders, setSliders] = useState(DEFAULT_SLIDERS);
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
@@ -43,14 +43,16 @@ export default function CarbonAnalysisPage({ data, loading, error, onOpenBatch }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSimLoading(true);
-      postSimulate(sliders, controller.signal)
+      postSimulate(sliders, token, controller.signal)
         .then((res) => {
           setSimResult(res);
           setSimLoading(false);
         })
         .catch((err) => {
-          if (err.name !== "AbortError") {
-            setSimLoading(false);
+          if (err.name === "AbortError") return;
+          setSimLoading(false);
+          if (err.status === 401 && onUnauthorized) {
+            onUnauthorized();
           }
         });
     }, 150);
@@ -59,7 +61,7 @@ export default function CarbonAnalysisPage({ data, loading, error, onOpenBatch }
       clearTimeout(timer);
       controller.abort();
     };
-  }, [sliders, data]);
+  }, [sliders, data, token, onUnauthorized]);
 
   // 1. Horizontal Bar: 12 components
   const compOption = useMemo(() => {

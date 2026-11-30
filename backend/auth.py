@@ -1,4 +1,4 @@
-"""Autentikasi ringan HMAC-SHA256 berbasis Python standard library untuk portal /operator."""
+"""Autentikasi ringan HMAC-SHA256 berbasis Python standard library untuk Role-Based Company Portal."""
 from __future__ import annotations
 
 import base64
@@ -12,6 +12,12 @@ from typing import Any
 from fastapi import Depends, Header, HTTPException
 
 TOKEN_TTL_SECONDS = 12 * 3600  # 12 jam
+VALID_ROLES = {"company", "operator", "field_admin"}
+ROLE_LABELS = {
+    "company": "Manajemen Perusahaan",
+    "operator": "Petani / Operator Lapangan",
+    "field_admin": "Admin Lapangan",
+}
 
 
 def _secret_bytes() -> bytes:
@@ -20,11 +26,32 @@ def _secret_bytes() -> bytes:
 
 
 def _accounts() -> dict[str, dict[str, str]]:
-    op_pass = os.environ.get("OPERATOR_PASSWORD") or "gayo-op-2026"
+    company_pass = os.environ.get("COMPANY_PASSWORD") or "gayo-corp-2026"
+    farmer_pass = (
+        os.environ.get("FARMER_PASSWORD")
+        or os.environ.get("OPERATOR_PASSWORD")
+        or "gayo-petani-2026"
+    )
     admin_pass = os.environ.get("ADMIN_PASSWORD") or "gayo-admin-2026"
     return {
-        "operator": {"username": "operator", "password": op_pass, "role": "operator"},
-        "admin": {"username": "admin", "password": admin_pass, "role": "admin"},
+        "perusahaan": {
+            "username": "perusahaan",
+            "password": company_pass,
+            "role": "company",
+            "label": ROLE_LABELS["company"],
+        },
+        "petani": {
+            "username": "petani",
+            "password": farmer_pass,
+            "role": "operator",
+            "label": ROLE_LABELS["operator"],
+        },
+        "admin": {
+            "username": "admin",
+            "password": admin_pass,
+            "role": "field_admin",
+            "label": ROLE_LABELS["field_admin"],
+        },
     }
 
 
@@ -44,12 +71,19 @@ def authenticate_user(username: str, password: str) -> dict[str, str] | None:
         return None
     if not hmac.compare_digest(password.encode("utf-8"), acct["password"].encode("utf-8")):
         return None
-    return {"username": acct["username"], "role": acct["role"]}
+    return {"username": acct["username"], "role": acct["role"], "label": acct["label"]}
 
 
-def create_access_token(username: str, role: str) -> dict[str, Any]:
+def create_access_token(username: str, role: str, label: str | None = None) -> dict[str, Any]:
     now = int(time.time())
-    payload = {"sub": username, "role": role, "iat": now, "exp": now + TOKEN_TTL_SECONDS}
+    role_label = label or ROLE_LABELS.get(role, role)
+    payload = {
+        "sub": username,
+        "role": role,
+        "label": role_label,
+        "iat": now,
+        "exp": now + TOKEN_TTL_SECONDS,
+    }
     payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     sig = hmac.new(_secret_bytes(), payload_b64.encode("ascii"), hashlib.sha256).digest()
     token = f"{payload_b64}.{_b64url_encode(sig)}"
@@ -58,6 +92,7 @@ def create_access_token(username: str, role: str) -> dict[str, Any]:
         "token_type": "bearer",
         "username": username,
         "role": role,
+        "label": role_label,
         "expires_in": TOKEN_TTL_SECONDS,
     }
 
@@ -77,9 +112,10 @@ def verify_access_token(token: str) -> dict[str, str]:
             raise ValueError("Token expired")
         username = str(payload.get("sub") or "")
         role = str(payload.get("role") or "")
-        if not username or role not in ("operator", "admin"):
+        if not username or role not in VALID_ROLES:
             raise ValueError("Invalid claims")
-        return {"username": username, "role": role}
+        label = str(payload.get("label") or ROLE_LABELS.get(role, role))
+        return {"username": username, "role": role, "label": label}
     except Exception as exc:
         raise HTTPException(
             status_code=401,
@@ -105,13 +141,31 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict[s
     return verify_access_token(token)
 
 
-def require_operator_or_admin(user: dict[str, str] = Depends(get_current_user)) -> dict[str, str]:
-    if user.get("role") not in ("operator", "admin"):
-        raise HTTPException(status_code=403, detail="Akses ditolak: peran operator atau admin diperlukan")
+require_authenticated = get_current_user
+
+
+def require_company(user: dict[str, str] = Depends(get_current_user)) -> dict[str, str]:
+    if user.get("role") != "company":
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: khusus akun Manajemen Perusahaan (role company)",
+        )
     return user
 
 
-def require_admin(user: dict[str, str] = Depends(get_current_user)) -> dict[str, str]:
-    if user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Akses ditolak: hanya peran admin yang dapat menghapus batch")
+def require_input_role(user: dict[str, str] = Depends(get_current_user)) -> dict[str, str]:
+    if user.get("role") not in ("operator", "field_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: khusus akun Petani / Operator atau Admin Lapangan",
+        )
+    return user
+
+
+def require_field_admin(user: dict[str, str] = Depends(get_current_user)) -> dict[str, str]:
+    if user.get("role") != "field_admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: hanya Admin Lapangan (field_admin) yang dapat menghapus batch",
+        )
     return user
