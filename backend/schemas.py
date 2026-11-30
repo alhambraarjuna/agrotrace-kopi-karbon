@@ -7,6 +7,11 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=60)
+    password: str = Field(..., min_length=1, max_length=120)
+
+
 class SimulateRequest(BaseModel):
     pupuk_n_pct: float = Field(0.0, ge=0.0, le=100.0, description="Persentase pengurangan pupuk N (0-100%)")
     lpg_pct: float = Field(0.0, ge=0.0, le=50.0, description="Persentase penghematan LPG roasting (0-50%)")

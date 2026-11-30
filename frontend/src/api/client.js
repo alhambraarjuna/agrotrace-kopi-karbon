@@ -2,11 +2,11 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 async function fetchJson(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },
-    ...options,
   });
 
   if (!res.ok) {
@@ -26,6 +26,19 @@ async function fetchJson(path, options = {}) {
   return res.json();
 }
 
+export function loginAuth(username, password) {
+  return fetchJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function getAuthMe(token) {
+  return fetchJson("/api/auth/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
 export function getHealth() {
   return fetchJson("/api/health");
 }
@@ -38,11 +51,12 @@ export function getOverview() {
   return fetchJson("/api/overview");
 }
 
-export function getBatches({ tujuan, status, search } = {}) {
+export function getBatches({ tujuan, status, search, customOnly } = {}) {
   const params = new URLSearchParams();
   if (tujuan && tujuan !== "Semua") params.set("tujuan", tujuan);
   if (status && status !== "Semua") params.set("status", status);
   if (search && search.trim()) params.set("search", search.trim());
+  if (customOnly) params.set("custom_only", "true");
   const qs = params.toString();
   return fetchJson(`/api/batches${qs ? `?${qs}` : ""}`);
 }
@@ -55,16 +69,18 @@ export function getBatchFormOptions() {
   return fetchJson("/api/batch-form-options");
 }
 
-export function createBatch(payload) {
+export function createBatch(payload, token) {
   return fetchJson("/api/batches", {
     method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteBatch(fgId) {
+export function deleteBatch(fgId, token) {
   return fetchJson(`/api/batches/${encodeURIComponent(fgId)}`, {
     method: "DELETE",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }
 

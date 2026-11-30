@@ -239,7 +239,7 @@ def main() -> None:
         assert opts["next_fg_id"].startswith("FG-GYO-")
         print(f"[PASS] /api/batch-form-options -> farms={len(opts['farms'])}, next_fg_id={opts['next_fg_id']}")
 
-        # 12. POST /api/batches (auto-generated ID + direct agrotrace_lib parity + cache refresh)
+        # 12. Auth & Role-Based Write Protection
         new_payload = {
             "petani": "Pak Arjuna Test",
             "kabupaten": "Aceh Tengah",
@@ -273,11 +273,38 @@ def main() -> None:
             "tgl_kirim": "2026-10-12",
             "jarak_km": 2250,
         }
-        code, _, created = request_json("/api/batches", method="POST", body=new_payload)
+
+        # Unauthenticated write requests -> 401
+        code, _, _ = request_json("/api/batches", method="POST", body=new_payload)
+        assert code == 401, f"Expected 401 for unauthenticated POST, got {code}"
+        code, _, _ = request_json("/api/batches/FG-GYO-2602-001", method="DELETE")
+        assert code == 401, f"Expected 401 for unauthenticated DELETE, got {code}"
+        code, _, _ = request_json("/api/auth/me")
+        assert code == 401, f"Expected 401 for unauthenticated /api/auth/me, got {code}"
+
+        # Wrong login -> 401
+        code, _, _ = request_json("/api/auth/login", method="POST", body={"username": "operator", "password": "wrong"})
+        assert code == 401
+
+        # Operator login -> 200
+        code, _, op_login = request_json(
+            "/api/auth/login",
+            method="POST",
+            body={"username": "operator", "password": os.environ.get("OPERATOR_PASSWORD", "gayo-op-2026")},
+        )
+        assert code == 200 and op_login["role"] == "operator"
+        op_headers = {"Authorization": f"Bearer {op_login['access_token']}"}
+        code, _, op_me = request_json("/api/auth/me", headers=op_headers)
+        assert code == 200 and op_me == {"username": "operator", "role": "operator"}
+        print("[PASS] Auth unauthenticated=401, operator login & /api/auth/me=200")
+
+        # Operator POST /api/batches -> 201
+        code, _, created = request_json("/api/batches", method="POST", body=new_payload, headers=op_headers)
         assert code == 201, f"Expected 201, got {code}: {created}"
         created_id = created["fg_id"]
         assert created_id.startswith("FG-GYO-2610-")
         assert created["is_custom"] is True
+        assert created["created_by"] == "operator (operator)"
         assert created["status_audit"] == "Lulus", created["failed_rules"]
         assert len(created["audit"]) == 8
 
@@ -302,38 +329,52 @@ def main() -> None:
         assert abs(created["karbon"]["per_kg"] - round(dk["per_kg"], 3)) < 0.005
         assert all(x["lulus"] for x in da)
 
-        # Verify cache invalidation updated overview, batches, audit immediately
+        # Verify cache invalidation & custom_only filter
         code, _, ov2 = request_json("/api/overview")
         assert code == 200 and ov2["kpi"]["total_batches"] == 230
         code, _, b2 = request_json("/api/batches")
         assert code == 200 and b2["total"] == 230
+        code, _, b_cust = request_json("/api/batches?custom_only=true")
+        assert code == 200 and b_cust["filtered_count"] == 1 and b_cust["items"][0]["fg_id"] == created_id
         code, _, a2 = request_json("/api/audit")
         assert code == 200 and a2["summary"]["total_batches"] == 230
 
-        # Duplicate fg_id -> 409
+        # Duplicate fg_id -> 409; Invalid mass consistency -> 422
         dup_payload = {**new_payload, "fg_id": created_id}
-        code, _, err409 = request_json("/api/batches", method="POST", body=dup_payload)
+        code, _, err409 = request_json("/api/batches", method="POST", body=dup_payload, headers=op_headers)
         assert code == 409, f"Expected 409, got {code}: {err409}"
 
-        # Invalid mass consistency (muatan > berat_green) -> 422
         bad_payload = {**new_payload, "muatan_green_kg": 999.0}
-        code, _, err422_mass = request_json("/api/batches", method="POST", body=bad_payload)
+        code, _, err422_mass = request_json("/api/batches", method="POST", body=bad_payload, headers=op_headers)
         assert code == 422, f"Expected 422, got {code}: {err422_mass}"
+
+        # Operator cannot DELETE -> 403
+        code, _, err403 = request_json(f"/api/batches/{created_id}", method="DELETE", headers=op_headers)
+        assert code == 403, f"Expected 403 for operator DELETE, got {code}: {err403}"
 
         # Ensure VERCEL=1 did not write sidecar file
         assert not (ROOT_DIR / "data" / "custom_batches.json").exists()
 
-        # 13. DELETE /api/batches/{fg_id} restores 229 batches and returns 404 on subsequent GET
-        code, _, deleted = request_json(f"/api/batches/{created_id}", method="DELETE")
+        # 13. Admin login & DELETE /api/batches/{fg_id} -> 200
+        code, _, adm_login = request_json(
+            "/api/auth/login",
+            method="POST",
+            body={"username": "admin", "password": os.environ.get("ADMIN_PASSWORD", "gayo-admin-2026")},
+        )
+        assert code == 200 and adm_login["role"] == "admin"
+        adm_headers = {"Authorization": f"Bearer {adm_login['access_token']}"}
+        code, _, adm_me = request_json("/api/auth/me", headers=adm_headers)
+        assert code == 200 and adm_me == {"username": "admin", "role": "admin"}
+
+        code, _, deleted = request_json(f"/api/batches/{created_id}", method="DELETE", headers=adm_headers)
         assert code == 200 and deleted["deleted"] is True
         code, _, ov3 = request_json("/api/overview")
         assert code == 200 and ov3["kpi"]["total_batches"] == 229
         code, _, missing = request_json(f"/api/batches/{created_id}")
         assert code == 404
         print(
-            f"[PASS] POST & DELETE /api/batches -> created={created_id}, "
-            f"total={created['karbon']['total']} kg ({created['karbon']['g_per_kemasan']} g/pack), "
-            f"dup=409, invalid_mass=422, deleted_restored=229"
+            f"[PASS] Role RBAC -> op_post=201 ({created_id}, {created['karbon']['g_per_kemasan']} g/pack), "
+            f"op_delete=403, admin_delete=200, restored=229"
         )
 
         print("ALL BACKEND TESTS PASSED")

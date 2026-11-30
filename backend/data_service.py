@@ -440,6 +440,7 @@ class AgroTraceService:
         tujuan: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        custom_only: bool = False,
     ) -> dict[str, Any]:
         st = self._ensure_state()
         S, POR = st["S"], st["POR"]
@@ -462,6 +463,9 @@ class AgroTraceService:
         items = []
         for _, row in filtered.iterrows():
             doc = POR[row["fg_id"]]
+            is_cust = bool(doc.get("is_custom", False))
+            if custom_only and not is_cust:
+                continue
             items.append(
                 {
                     "fg_id": row["fg_id"],
@@ -478,7 +482,9 @@ class AgroTraceService:
                     "kategori": row["kategori"],
                     "status_audit": row["status"],
                     "valid": bool(row["valid"]),
-                    "is_custom": bool(doc.get("is_custom", False)),
+                    "is_custom": is_cust,
+                    "created_by": doc.get("created_by"),
+                    "created_at": doc.get("created_at"),
                 }
             )
 
@@ -596,6 +602,8 @@ class AgroTraceService:
                 "valid": bool(row["valid"]),
                 "status_audit": P["status_audit"],
                 "is_custom": bool(P.get("is_custom", False)),
+                "created_by": P.get("created_by"),
+                "created_at": P.get("created_at"),
                 "summary": {
                     "petani_list": petani_list,
                     "petani_count": len(petani_list),
@@ -997,7 +1005,7 @@ class AgroTraceService:
             }
         )
 
-    def create_batch(self, req: CreateBatchRequest) -> dict[str, Any]:
+    def create_batch(self, req: CreateBatchRequest, created_by: dict[str, str] | None = None) -> dict[str, Any]:
         with self._lock:
             st = self._ensure_state()
             data, POR, F, source_mode = st["data"], st["POR"], st["F"], st["source_mode"]
@@ -1062,6 +1070,8 @@ class AgroTraceService:
                 "kardus_kg": kardus_kg,
                 "listrik_kemas_kwh": listrik_kemas_kwh,
                 "is_custom": bool(req.is_custom),
+                "created_by": f"{created_by['username']} ({created_by['role']})" if created_by else None,
+                "created_at": datetime.now(timezone.utc).isoformat(),
                 "panen": [
                     {
                         "harvest_id": harvest_id,

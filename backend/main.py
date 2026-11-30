@@ -1,12 +1,19 @@
 """FastAPI REST API untuk AgroTrace Carbon Passport — Kopi Arabika Gayo Natural."""
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
+from backend.auth import (
+    authenticate_user,
+    create_access_token,
+    get_current_user,
+    require_admin,
+    require_operator_or_admin,
+)
 from backend.data_service import service
-from backend.schemas import CreateBatchRequest, SimulateRequest
+from backend.schemas import CreateBatchRequest, LoginRequest, SimulateRequest
 
 app = FastAPI(
     title="AgroTrace Carbon Passport API",
@@ -28,6 +35,19 @@ def health() -> dict:
     return service.get_health()
 
 
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest) -> dict:
+    user = authenticate_user(req.username, req.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Username atau password salah")
+    return create_access_token(user["username"], user["role"])
+
+
+@app.get("/api/auth/me")
+def auth_me(user: dict[str, str] = Depends(get_current_user)) -> dict:
+    return user
+
+
 @app.post("/api/cache/refresh")
 def refresh_cache() -> dict:
     return service.refresh()
@@ -43,8 +63,9 @@ def list_batches(
     tujuan: str | None = Query(default=None, description="Filter tujuan distribusi"),
     status: str | None = Query(default=None, description="Filter status audit (Lulus / Perlu ditinjau)"),
     search: str | None = Query(default=None, description="Kata kunci pencarian fg_id / green_id / tujuan"),
+    custom_only: bool = Query(default=False, description="Tampilkan hanya batch baru/kustom"),
 ) -> dict:
-    return service.get_batches(tujuan=tujuan, status=status, search=search)
+    return service.get_batches(tujuan=tujuan, status=status, search=search, custom_only=custom_only)
 
 
 @app.get("/api/batch-form-options")
@@ -53,9 +74,12 @@ def batch_form_options() -> dict:
 
 
 @app.post("/api/batches", status_code=201)
-def create_batch(req: CreateBatchRequest) -> dict:
+def create_batch(
+    req: CreateBatchRequest,
+    user: dict[str, str] = Depends(require_operator_or_admin),
+) -> dict:
     try:
-        return service.create_batch(req)
+        return service.create_batch(req, created_by=user)
     except ValueError as exc:
         if str(exc) == "DUPLICATE_FG_ID":
             raise HTTPException(status_code=409, detail=f"Batch '{req.fg_id}' sudah ada") from exc
@@ -71,7 +95,10 @@ def get_batch(fg_id: str) -> dict:
 
 
 @app.delete("/api/batches/{fg_id}")
-def delete_batch(fg_id: str) -> dict:
+def delete_batch(
+    fg_id: str,
+    _user: dict[str, str] = Depends(require_admin),
+) -> dict:
     res = service.delete_batch(fg_id)
     if res is None:
         raise HTTPException(status_code=404, detail=f"Batch '{fg_id}' tidak ditemukan")

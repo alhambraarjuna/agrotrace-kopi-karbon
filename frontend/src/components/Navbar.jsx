@@ -9,7 +9,6 @@ import {
   BookOpen,
   RefreshCw,
   Database,
-  Plus,
 } from "lucide-react";
 
 const TABS = [
@@ -26,7 +25,6 @@ export default function Navbar({
   health,
   refreshing,
   onRefresh,
-  onOpenAddBatch,
 }) {
   const isMongo = health?.source_mode === "mongodb";
 
@@ -81,19 +79,11 @@ export default function Navbar({
           })}
         </nav>
 
-        {/* Source indicator + Add Batch + Refresh */}
+        {/* Source indicator + Refresh */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenAddBatch}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 px-3 py-1.5 text-xs font-bold text-stone-950 shadow-glow transition hover:brightness-110"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Tambah Batch</span>
-          </button>
           <div
             title={health?.source_label || "Memuat status sumber data"}
-            className={`hidden lg:flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+            className={`hidden md:flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
               isMongo
                 ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
                 : "border-amber-500/30 bg-amber-500/10 text-amber-200"
