@@ -19,7 +19,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from agrotrace_lib import KELOMPOK, RENTANG_INTENSITAS, hitung_karbon  # noqa: E402
+from agrotrace_lib import KELOMPOK, RENTANG_INTENSITAS, audit as lib_audit, hitung_karbon  # noqa: E402
 
 BASE_URL = "http://127.0.0.1:8099"
 
@@ -64,9 +64,12 @@ def wait_for_server(timeout_s: float = 20.0) -> None:
 
 
 def main() -> None:
+    env = dict(os.environ)
+    env["VERCEL"] = "1"
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8099"],
         cwd=str(ROOT_DIR),
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -226,6 +229,112 @@ def main() -> None:
         fk_rows = list(csv.reader(io.StringIO(fk_bytes.decode("utf-8"))))
         assert len(fk_rows) == 9, f"Expected header + 8 rows, got {len(fk_rows)}"
         print(f"[PASS] /api/download/*.csv -> emisi_rows={len(em_rows) - 1}, faktor_rows={len(fk_rows) - 1}")
+
+        # 11. GET /api/batch-form-options
+        code, _, opts = request_json("/api/batch-form-options")
+        assert code == 200
+        assert len(opts["farms"]) == 36
+        assert len(opts["gayo_locations"]) == 8
+        assert len(opts["destinations"]) == 6
+        assert opts["next_fg_id"].startswith("FG-GYO-")
+        print(f"[PASS] /api/batch-form-options -> farms={len(opts['farms'])}, next_fg_id={opts['next_fg_id']}")
+
+        # 12. POST /api/batches (auto-generated ID + direct agrotrace_lib parity + cache refresh)
+        new_payload = {
+            "petani": "Pak Arjuna Test",
+            "kabupaten": "Aceh Tengah",
+            "desa": "Bebesen",
+            "lat": 4.625,
+            "lon": 96.835,
+            "ketinggian_mdpl": 1450,
+            "luas_ha": 2.2,
+            "varietas": "Gayo 1",
+            "praktik_budidaya": "Organik",
+            "tgl_panen": "2026-08-01",
+            "berat_ceri_kg": 650.0,
+            "lama_jemur_hari": 18,
+            "pupuk_n_kg": 3.1,
+            "solar_angkut_liter": 9.5,
+            "listrik_sortasi_kwh": 2.8,
+            "tgl_hulling": "2026-09-01",
+            "berat_green_kg": 130.0,
+            "kadar_air_green_persen": 11.4,
+            "skor_cupping": 86.25,
+            "listrik_hulling_kwh": 6.8,
+            "listrik_gudang_kwh": 1.9,
+            "tgl_roasting": "2026-10-05",
+            "muatan_green_kg": 14.0,
+            "susut_persen": 14.5,
+            "lpg_kg": 0.84,
+            "listrik_roasting_kwh": 1.54,
+            "tgl_kemas": "2026-10-08",
+            "jumlah_kemasan": 58,
+            "tujuan_distribusi": "Toko Kopi Bogor",
+            "tgl_kirim": "2026-10-12",
+            "jarak_km": 2250,
+        }
+        code, _, created = request_json("/api/batches", method="POST", body=new_payload)
+        assert code == 201, f"Expected 201, got {code}: {created}"
+        created_id = created["fg_id"]
+        assert created_id.startswith("FG-GYO-2610-")
+        assert created["is_custom"] is True
+        assert created["status_audit"] == "Lulus", created["failed_rules"]
+        assert len(created["audit"]) == 8
+
+        # Cross-verify calculation parity directly with agrotrace_lib
+        direct_doc = {
+            "fg_id": created_id,
+            "jumlah_kemasan": created["jumlah_kemasan"],
+            "tgl_kemas": created["tgl_kemas"],
+            "tgl_kedaluwarsa": created["tgl_kedaluwarsa"],
+            "tgl_kirim": created["tgl_kirim"],
+            "jarak_km": created["jarak_km"],
+            "film_kg": created["stages_data"]["kemas"]["film_kg"],
+            "kardus_kg": created["stages_data"]["kemas"]["kardus_kg"],
+            "listrik_kemas_kwh": created["stages_data"]["kemas"]["listrik_kemas_kwh"],
+            "panen": created["stages_data"]["panen"],
+            "green": created["stages_data"]["green"],
+            "roasting": created["stages_data"]["roasting"],
+        }
+        dk = hitung_karbon(direct_doc, F)
+        da = lib_audit(direct_doc, F)
+        assert abs(created["karbon"]["total"] - round(dk["total"], 3)) < 0.005
+        assert abs(created["karbon"]["per_kg"] - round(dk["per_kg"], 3)) < 0.005
+        assert all(x["lulus"] for x in da)
+
+        # Verify cache invalidation updated overview, batches, audit immediately
+        code, _, ov2 = request_json("/api/overview")
+        assert code == 200 and ov2["kpi"]["total_batches"] == 230
+        code, _, b2 = request_json("/api/batches")
+        assert code == 200 and b2["total"] == 230
+        code, _, a2 = request_json("/api/audit")
+        assert code == 200 and a2["summary"]["total_batches"] == 230
+
+        # Duplicate fg_id -> 409
+        dup_payload = {**new_payload, "fg_id": created_id}
+        code, _, err409 = request_json("/api/batches", method="POST", body=dup_payload)
+        assert code == 409, f"Expected 409, got {code}: {err409}"
+
+        # Invalid mass consistency (muatan > berat_green) -> 422
+        bad_payload = {**new_payload, "muatan_green_kg": 999.0}
+        code, _, err422_mass = request_json("/api/batches", method="POST", body=bad_payload)
+        assert code == 422, f"Expected 422, got {code}: {err422_mass}"
+
+        # Ensure VERCEL=1 did not write sidecar file
+        assert not (ROOT_DIR / "data" / "custom_batches.json").exists()
+
+        # 13. DELETE /api/batches/{fg_id} restores 229 batches and returns 404 on subsequent GET
+        code, _, deleted = request_json(f"/api/batches/{created_id}", method="DELETE")
+        assert code == 200 and deleted["deleted"] is True
+        code, _, ov3 = request_json("/api/overview")
+        assert code == 200 and ov3["kpi"]["total_batches"] == 229
+        code, _, missing = request_json(f"/api/batches/{created_id}")
+        assert code == 404
+        print(
+            f"[PASS] POST & DELETE /api/batches -> created={created_id}, "
+            f"total={created['karbon']['total']} kg ({created['karbon']['g_per_kemasan']} g/pack), "
+            f"dup=409, invalid_mass=422, deleted_restored=229"
+        )
 
         print("ALL BACKEND TESTS PASSED")
     finally:

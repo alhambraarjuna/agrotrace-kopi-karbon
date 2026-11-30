@@ -51,6 +51,23 @@ export function getBatchDetail(fgId) {
   return fetchJson(`/api/batches/${encodeURIComponent(fgId)}`);
 }
 
+export function getBatchFormOptions() {
+  return fetchJson("/api/batch-form-options");
+}
+
+export function createBatch(payload) {
+  return fetchJson("/api/batches", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteBatch(fgId) {
+  return fetchJson(`/api/batches/${encodeURIComponent(fgId)}`, {
+    method: "DELETE",
+  });
+}
+
 export function getCarbonAnalysis() {
   return fetchJson("/api/carbon-analysis");
 }

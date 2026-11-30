@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { CheckCircle2, X } from "lucide-react";
 import {
   getAudit,
   getCarbonAnalysis,
@@ -9,11 +10,13 @@ import {
   refreshCache,
 } from "./api/client";
 import Navbar from "./components/Navbar";
+import AddBatchModal from "./components/AddBatchModal";
 import OverviewPage from "./pages/OverviewPage";
 import BatchExplorerPage from "./pages/BatchExplorerPage";
 import CarbonAnalysisPage from "./pages/CarbonAnalysisPage";
 import AuditPage from "./pages/AuditPage";
 import MethodologyPage from "./pages/MethodologyPage";
+import { fm } from "./utils/format";
 
 function getInitialRouteState() {
   if (typeof window === "undefined") {
@@ -34,12 +37,22 @@ export default function App() {
 
   const [health, setHealth] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [batchRefreshKey, setBatchRefreshKey] = useState(0);
+  const [toast, setToast] = useState(null);
 
   const [overview, setOverview] = useState({ data: null, loading: true, error: null });
   const [carbon, setCarbon] = useState({ data: null, loading: false, error: null });
   const [auditState, setAuditState] = useState({ data: null, loading: false, error: null });
   const [onlyReview, setOnlyReview] = useState(true);
   const [methodology, setMethodology] = useState({ data: null, loading: false, error: null });
+
+  const showToast = useCallback((text) => {
+    setToast(text);
+    setTimeout(() => {
+      setToast((curr) => (curr === text ? null : curr));
+    }, 5500);
+  }, []);
 
   const loadHealth = useCallback(() => {
     getHealth()
@@ -109,9 +122,13 @@ export default function App() {
   // Keep URL query ?batch=<fg_id> synced when exploring batches
   const handleSelectBatch = useCallback((fgId) => {
     setSelectedFgId(fgId);
-    if (typeof window !== "undefined" && fgId) {
+    if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      url.searchParams.set("batch", fgId);
+      if (fgId) {
+        url.searchParams.set("batch", fgId);
+      } else {
+        url.searchParams.delete("batch");
+      }
       window.history.replaceState({}, "", url.toString());
     }
   }, []);
@@ -133,6 +150,25 @@ export default function App() {
     [loadAudit]
   );
 
+  const syncAllPages = useCallback(() => {
+    loadHealth();
+    loadOverview();
+    if (carbon.data) loadCarbon();
+    if (auditState.data) loadAudit(onlyReview);
+    if (methodology.data) loadMethodology();
+    setBatchRefreshKey((k) => k + 1);
+  }, [
+    loadHealth,
+    loadOverview,
+    loadCarbon,
+    loadAudit,
+    loadMethodology,
+    carbon.data,
+    auditState.data,
+    methodology.data,
+    onlyReview,
+  ]);
+
   const handleRefreshAll = useCallback(() => {
     setRefreshing(true);
     refreshCache()
@@ -142,6 +178,7 @@ export default function App() {
         if (carbon.data) loadCarbon();
         if (auditState.data) loadAudit(onlyReview);
         if (methodology.data) loadMethodology();
+        setBatchRefreshKey((k) => k + 1);
       })
       .finally(() => setRefreshing(false));
   }, [
@@ -155,6 +192,29 @@ export default function App() {
     onlyReview,
   ]);
 
+  const handleBatchCreated = useCallback(
+    (createdDetail) => {
+      setAddModalOpen(false);
+      syncAllPages();
+      handleSelectBatch(createdDetail.fg_id);
+      setActiveTab("batch");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      showToast(
+        `Batch ${createdDetail.fg_id} tersimpan · ${fm(createdDetail.karbon?.g_per_kemasan, 0)} g CO₂e/kemasan · Audit: ${createdDetail.status_audit}`
+      );
+    },
+    [syncAllPages, handleSelectBatch, showToast]
+  );
+
+  const handleBatchDeleted = useCallback(
+    (deletedFgId) => {
+      handleSelectBatch("");
+      syncAllPages();
+      showToast(`Batch ${deletedFgId} berhasil dihapus.`);
+    },
+    [handleSelectBatch, syncAllPages, showToast]
+  );
+
   return (
     <div className="min-h-screen pb-14">
       <Navbar
@@ -166,6 +226,35 @@ export default function App() {
         health={health}
         refreshing={refreshing}
         onRefresh={handleRefreshAll}
+        onOpenAddBatch={() => setAddModalOpen(true)}
+      />
+
+      {/* Toast Notification */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -14 }}
+            className="fixed right-5 top-20 z-[90] flex max-w-md items-center gap-2.5 rounded-2xl border border-emerald-500/40 bg-stone-950/95 px-4 py-3 text-xs font-medium text-emerald-200 shadow-2xl backdrop-blur-md"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span className="flex-1">{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-stone-400 hover:text-stone-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AddBatchModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onCreated={handleBatchCreated}
       />
 
       <main className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
@@ -190,6 +279,9 @@ export default function App() {
               <BatchExplorerPage
                 selectedFgId={selectedFgId}
                 onSelectFgId={handleSelectBatch}
+                refreshKey={batchRefreshKey}
+                onOpenAddBatch={() => setAddModalOpen(true)}
+                onBatchDeleted={handleBatchDeleted}
               />
             )}
 

@@ -10,15 +10,16 @@ import sys
 import threading
 import time
 import tomllib
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import numpy as np
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
+CUSTOM_BATCHES_FILE = DATA_DIR / "custom_batches.json"
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
@@ -32,7 +33,27 @@ from agrotrace_lib import (  # noqa: E402
     audit,
     hitung_karbon,
 )
-from backend.schemas import SimulateRequest  # noqa: E402
+from backend.schemas import CreateBatchRequest, SimulateRequest  # noqa: E402
+
+GAYO_LOCATIONS = [
+    {"kabupaten": "Aceh Tengah", "desa": "Bebesen", "lat": 4.625, "lon": 96.835},
+    {"kabupaten": "Aceh Tengah", "desa": "Pegasing", "lat": 4.585, "lon": 96.805},
+    {"kabupaten": "Aceh Tengah", "desa": "Atu Lintang", "lat": 4.705, "lon": 96.675},
+    {"kabupaten": "Aceh Tengah", "desa": "Ketol", "lat": 4.575, "lon": 96.935},
+    {"kabupaten": "Aceh Tengah", "desa": "Kebayakan", "lat": 4.645, "lon": 96.885},
+    {"kabupaten": "Bener Meriah", "desa": "Bener Kelipah", "lat": 4.755, "lon": 96.905},
+    {"kabupaten": "Bener Meriah", "desa": "Wih Pesam", "lat": 4.775, "lon": 96.755},
+    {"kabupaten": "Bener Meriah", "desa": "Permata", "lat": 4.725, "lon": 96.805},
+]
+
+DESTINATION_PRESETS = [
+    {"tujuan": "Toko Kopi Bogor", "jarak_km": 2250},
+    {"tujuan": "Kafe Kampus IPB", "jarak_km": 2250},
+    {"tujuan": "Distributor Jakarta", "jarak_km": 2150},
+    {"tujuan": "Toko Daring (kurir)", "jarak_km": 1900},
+    {"tujuan": "Kedai Medan", "jarak_km": 650},
+    {"tujuan": "Kafe Banda Aceh", "jarak_km": 450},
+]
 
 CATATAN = (
     "Nilai karbon adalah ESTIMASI = data aktivitas × faktor emisi (lihat tab Metodologi). "
@@ -93,12 +114,42 @@ class AgroTraceService:
         self._loaded_at: float = 0.0
         self._cached_at_iso: str = ""
         self._state: dict[str, Any] | None = None
+        self._local_added: dict[str, dict[str, Any]] = {}
+        self._local_deleted: set[str] = set()
+        self._load_local_custom_sidecar()
+
+    def _load_local_custom_sidecar(self) -> None:
+        if CUSTOM_BATCHES_FILE.is_file():
+            try:
+                with CUSTOM_BATCHES_FILE.open("r", encoding="utf-8") as f:
+                    items = json.load(f)
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, dict) and item.get("fg_id"):
+                            self._local_added[str(item["fg_id"])] = item
+            except Exception:
+                pass
+
+    def _persist_local_custom(self) -> None:
+        if os.environ.get("VERCEL"):
+            return
+        try:
+            with CUSTOM_BATCHES_FILE.open("w", encoding="utf-8") as f:
+                json.dump(list(self._local_added.values()), f, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
 
     def _load_local(self) -> tuple[list[dict[str, Any]], pd.DataFrame]:
         fcsv = pd.read_csv(DATA_DIR / "faktor_emisi.csv")
         with (DATA_DIR / "paspor.json").open("r", encoding="utf-8") as f:
             raw_data = json.load(f)
-        return raw_data, fcsv
+        merged = [
+            d
+            for d in raw_data
+            if d.get("fg_id") not in self._local_deleted and d.get("fg_id") not in self._local_added
+        ]
+        merged.extend(copy.deepcopy(list(self._local_added.values())))
+        return merged, fcsv
 
     def _load_from_source(self) -> tuple[list[dict[str, Any]], pd.DataFrame, str, str]:
         fcsv = pd.read_csv(DATA_DIR / "faktor_emisi.csv")
@@ -427,6 +478,7 @@ class AgroTraceService:
                     "kategori": row["kategori"],
                     "status_audit": row["status"],
                     "valid": bool(row["valid"]),
+                    "is_custom": bool(doc.get("is_custom", False)),
                 }
             )
 
@@ -452,7 +504,7 @@ class AgroTraceService:
         hs = P["panen"]
         row = S[S["fg_id"] == fg_id].iloc[0]
 
-        base = _read_secret("BASE_URL") or ""
+        base = (_read_secret("BASE_URL") or "").strip().rstrip("/")
         qr_payload = f"{base}?batch={fg_id}" if base else f"AGROTRACE|{fg_id}"
 
         petani_list = sorted({h["petani"] for h in hs})
@@ -543,6 +595,7 @@ class AgroTraceService:
                 "kategori": row["kategori"],
                 "valid": bool(row["valid"]),
                 "status_audit": P["status_audit"],
+                "is_custom": bool(P.get("is_custom", False)),
                 "summary": {
                     "petani_list": petani_list,
                     "petani_count": len(petani_list),
@@ -900,6 +953,231 @@ class AgroTraceService:
     def get_faktor_csv_bytes(self) -> bytes:
         st = self._ensure_state()
         return st["fdf"].to_csv(index=False).encode("utf-8")
+
+    @staticmethod
+    def _next_suffix(ids: Iterable[str], prefix: str) -> int:
+        max_num = 0
+        for item in ids:
+            if not item or not str(item).startswith(prefix):
+                continue
+            tail = str(item).rsplit("-", 1)[-1]
+            if tail.isdigit():
+                max_num = max(max_num, int(tail))
+        return max_num + 1
+
+    def get_batch_form_options(self) -> dict[str, Any]:
+        st = self._ensure_state()
+        data = st["data"]
+        farms_map: dict[str, dict[str, Any]] = {}
+        for d in data:
+            for h in d.get("panen", []):
+                fid = h.get("farm_id")
+                if fid and fid not in farms_map:
+                    farms_map[fid] = {
+                        "farm_id": fid,
+                        "petani": h.get("petani"),
+                        "kabupaten": h.get("kabupaten"),
+                        "desa": h.get("desa"),
+                        "lat": h.get("lat"),
+                        "lon": h.get("lon"),
+                        "ketinggian_mdpl": h.get("ketinggian_mdpl"),
+                        "luas_ha": h.get("luas_ha"),
+                        "varietas": h.get("varietas"),
+                        "praktik_budidaya": h.get("praktik_budidaya"),
+                    }
+        farms = sorted(farms_map.values(), key=lambda x: str(x["farm_id"]))
+        seq = self._next_suffix(st["POR"].keys(), "FG-GYO-")
+        yymm = date.today().strftime("%y%m")
+        return sanitize(
+            {
+                "farms": farms,
+                "gayo_locations": GAYO_LOCATIONS,
+                "destinations": DESTINATION_PRESETS,
+                "next_fg_id": f"FG-GYO-{yymm}-{seq:03d}",
+            }
+        )
+
+    def create_batch(self, req: CreateBatchRequest) -> dict[str, Any]:
+        with self._lock:
+            st = self._ensure_state()
+            data, POR, F, source_mode = st["data"], st["POR"], st["F"], st["source_mode"]
+
+            if req.fg_id:
+                if req.fg_id in POR:
+                    raise ValueError("DUPLICATE_FG_ID")
+                fg_id = req.fg_id
+            else:
+                seq = self._next_suffix(POR.keys(), "FG-GYO-")
+                yymm = req.tgl_kemas.strftime("%y%m")
+                while f"FG-GYO-{yymm}-{seq:03d}" in POR:
+                    seq += 1
+                fg_id = f"FG-GYO-{yymm}-{seq:03d}"
+
+            all_harvest_ids = [h["harvest_id"] for d in data for h in d.get("panen", []) if h.get("harvest_id")]
+            all_green_ids = [d["green"]["green_id"] for d in data if d.get("green", {}).get("green_id")]
+            all_roast_ids = [r["roast_id"] for d in data for r in d.get("roasting", []) if r.get("roast_id")]
+            all_farm_ids = [h["farm_id"] for d in data for h in d.get("panen", []) if h.get("farm_id")]
+
+            harvest_id = f"PNN-{self._next_suffix(all_harvest_ids, 'PNN-'):03d}"
+            green_id = f"GRN-{self._next_suffix(all_green_ids, 'GRN-'):02d}"
+            roast_id = f"RST-{self._next_suffix(all_roast_ids, 'RST-'):03d}"
+            farm_id = req.farm_id or f"KBN-{self._next_suffix(all_farm_ids, 'KBN-'):02d}"
+
+            tgl_mulai_jemur = req.tgl_mulai_jemur or (req.tgl_panen + timedelta(days=1))
+            tgl_selesai_jemur = req.tgl_selesai_jemur or (tgl_mulai_jemur + timedelta(days=req.lama_jemur_hari))
+            rendemen_persen = round(req.berat_green_kg / req.berat_ceri_kg * 100.0, 1)
+            lama_simpan_hari = max(0, (req.tgl_roasting - req.tgl_hulling).days)
+            berat_sangrai_kg = (
+                round(req.berat_sangrai_kg, 2)
+                if req.berat_sangrai_kg is not None
+                else round(req.muatan_green_kg * (1.0 - req.susut_persen / 100.0), 2)
+            )
+            jumlah_kemasan = (
+                int(req.jumlah_kemasan)
+                if req.jumlah_kemasan is not None
+                else max(1, int(berat_sangrai_kg * 1000.0 / 200.0 * 0.98))
+            )
+            tgl_kedaluwarsa = req.tgl_kedaluwarsa or (req.tgl_kemas + timedelta(days=270))
+            tgl_kirim = req.tgl_kirim or (req.tgl_kemas + timedelta(days=4))
+            film_kg = round(req.film_kg, 3) if req.film_kg is not None else round(jumlah_kemasan * 0.012, 3)
+            kardus_kg = round(req.kardus_kg, 3) if req.kardus_kg is not None else round(jumlah_kemasan * 0.022, 3)
+            listrik_kemas_kwh = (
+                round(req.listrik_kemas_kwh, 2)
+                if req.listrik_kemas_kwh is not None
+                else round(jumlah_kemasan * 0.006, 2)
+            )
+
+            doc: dict[str, Any] = {
+                "fg_id": fg_id,
+                "roast_ids": roast_id,
+                "green_id": green_id,
+                "produk": req.produk,
+                "tgl_kemas": req.tgl_kemas.isoformat(),
+                "jumlah_kemasan": jumlah_kemasan,
+                "tgl_kedaluwarsa": tgl_kedaluwarsa.isoformat(),
+                "tujuan_distribusi": req.tujuan_distribusi,
+                "tgl_kirim": tgl_kirim.isoformat(),
+                "jarak_km": round(float(req.jarak_km), 1),
+                "film_kg": film_kg,
+                "kardus_kg": kardus_kg,
+                "listrik_kemas_kwh": listrik_kemas_kwh,
+                "is_custom": bool(req.is_custom),
+                "panen": [
+                    {
+                        "harvest_id": harvest_id,
+                        "farm_id": farm_id,
+                        "tgl_panen": req.tgl_panen.isoformat(),
+                        "berat_ceri_kg": round(float(req.berat_ceri_kg), 1),
+                        "ceri_merah_persen": round(float(req.ceri_merah_persen), 1),
+                        "ceri_apung_persen": round(float(req.ceri_apung_persen), 1),
+                        "tgl_mulai_jemur": tgl_mulai_jemur.isoformat(),
+                        "lama_jemur_hari": int(req.lama_jemur_hari),
+                        "tgl_selesai_jemur": tgl_selesai_jemur.isoformat(),
+                        "metode_jemur": req.metode_jemur,
+                        "kadar_air_kering_persen": round(float(req.kadar_air_kering_persen), 1),
+                        "pupuk_n_kg": round(float(req.pupuk_n_kg), 2),
+                        "solar_angkut_liter": round(float(req.solar_angkut_liter), 2),
+                        "listrik_sortasi_kwh": round(float(req.listrik_sortasi_kwh), 2),
+                        "petani": req.petani,
+                        "kabupaten": req.kabupaten,
+                        "desa": req.desa,
+                        "lat": round(float(req.lat), 4),
+                        "lon": round(float(req.lon), 4),
+                        "ketinggian_mdpl": int(req.ketinggian_mdpl),
+                        "luas_ha": round(float(req.luas_ha), 1),
+                        "varietas": req.varietas,
+                        "praktik_budidaya": req.praktik_budidaya,
+                    }
+                ],
+                "green": {
+                    "harvest_ids": harvest_id,
+                    "tgl_hulling": req.tgl_hulling.isoformat(),
+                    "berat_green_kg": round(float(req.berat_green_kg), 1),
+                    "rendemen_persen": rendemen_persen,
+                    "ukuran_ayakan": req.ukuran_ayakan,
+                    "cacat_per_300g": int(req.cacat_per_300g),
+                    "kadar_air_green_persen": round(float(req.kadar_air_green_persen), 1),
+                    "skor_cupping": round(float(req.skor_cupping), 2),
+                    "gudang": req.gudang,
+                    "lama_simpan_hari": lama_simpan_hari,
+                    "listrik_hulling_kwh": round(float(req.listrik_hulling_kwh), 2),
+                    "listrik_gudang_kwh": round(float(req.listrik_gudang_kwh), 2),
+                    "green_id": green_id,
+                },
+                "roasting": [
+                    {
+                        "roast_id": roast_id,
+                        "green_id": green_id,
+                        "tgl_roasting": req.tgl_roasting.isoformat(),
+                        "mesin": req.mesin,
+                        "level": req.level,
+                        "muatan_green_kg": round(float(req.muatan_green_kg), 2),
+                        "suhu_charge_c": int(req.suhu_charge_c),
+                        "suhu_drop_c": int(req.suhu_drop_c),
+                        "durasi_menit": round(float(req.durasi_menit), 1),
+                        "susut_persen": round(float(req.susut_persen), 1),
+                        "berat_sangrai_kg": berat_sangrai_kg,
+                        "lpg_kg": round(float(req.lpg_kg), 2),
+                        "listrik_roasting_kwh": round(float(req.listrik_roasting_kwh), 2),
+                    }
+                ],
+            }
+
+            k = hitung_karbon(doc, F)
+            a = audit(doc, F)
+            doc["karbon"] = {
+                "tahap": [round(x, 3) for x in k["tahap"]],
+                "total_kgco2e": round(k["total"], 3),
+                "kgco2e_per_kg": round(k["per_kg"], 3) if k["per_kg"] is not None else None,
+                "g_per_kemasan": round(k["g_per_kemasan"], 1) if k["g_per_kemasan"] is not None else None,
+                "komponen": {c: round(v, 3) for c, v in k["komponen"].items()},
+            }
+            doc["audit"] = a
+            doc["status_audit"] = "Lulus" if all(x["lulus"] for x in a) else "Perlu ditinjau"
+
+            if source_mode == "mongodb":
+                from pymongo import MongoClient
+                from pymongo.errors import DuplicateKeyError
+
+                uri = _read_secret("mongo_uri")
+                client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+                db = client["agrotrace_kopi"]
+                try:
+                    db["paspor"].insert_one(copy.deepcopy(doc))
+                except DuplicateKeyError as exc:
+                    raise ValueError("DUPLICATE_FG_ID") from exc
+            else:
+                self._local_deleted.discard(fg_id)
+                self._local_added[fg_id] = copy.deepcopy(doc)
+                self._persist_local_custom()
+
+            self._ensure_state(force_refresh=True)
+            detail = self.get_batch_detail(fg_id)
+            assert detail is not None
+            return detail
+
+    def delete_batch(self, fg_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            st = self._ensure_state()
+            if fg_id not in st["POR"]:
+                return None
+
+            if st["source_mode"] == "mongodb":
+                from pymongo import MongoClient
+
+                uri = _read_secret("mongo_uri")
+                client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+                db = client["agrotrace_kopi"]
+                res = db["paspor"].delete_one({"fg_id": fg_id})
+                if res.deleted_count == 0:
+                    return None
+            else:
+                self._local_added.pop(fg_id, None)
+                self._local_deleted.add(fg_id)
+                self._persist_local_custom()
+
+            self._ensure_state(force_refresh=True)
+            return sanitize({"deleted": True, "fg_id": fg_id})
 
 
 service = AgroTraceService(ttl_seconds=300)

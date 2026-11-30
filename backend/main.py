@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from backend.data_service import service
-from backend.schemas import SimulateRequest
+from backend.schemas import CreateBatchRequest, SimulateRequest
 
 app = FastAPI(
     title="AgroTrace Carbon Passport API",
@@ -47,12 +47,35 @@ def list_batches(
     return service.get_batches(tujuan=tujuan, status=status, search=search)
 
 
+@app.get("/api/batch-form-options")
+def batch_form_options() -> dict:
+    return service.get_batch_form_options()
+
+
+@app.post("/api/batches", status_code=201)
+def create_batch(req: CreateBatchRequest) -> dict:
+    try:
+        return service.create_batch(req)
+    except ValueError as exc:
+        if str(exc) == "DUPLICATE_FG_ID":
+            raise HTTPException(status_code=409, detail=f"Batch '{req.fg_id}' sudah ada") from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/batches/{fg_id}")
 def get_batch(fg_id: str) -> dict:
     detail = service.get_batch_detail(fg_id)
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Batch '{fg_id}' tidak ditemukan")
     return detail
+
+
+@app.delete("/api/batches/{fg_id}")
+def delete_batch(fg_id: str) -> dict:
+    res = service.delete_batch(fg_id)
+    if res is None:
+        raise HTTPException(status_code=404, detail=f"Batch '{fg_id}' tidak ditemukan")
+    return res
 
 
 @app.get("/api/carbon-analysis")
