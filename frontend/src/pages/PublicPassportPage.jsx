@@ -116,10 +116,10 @@ export default function PublicPassportPage({ fgId, onNavigate }) {
   return (
     <div className="min-h-screen pb-14">
       {/* Compact Public Consumer Header */}
-      <header className="sticky top-3 z-40 mx-auto max-w-6xl px-4">
-        <div className="glass-nav flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 shadow-2xl">
+      <header className="glass-nav sticky top-0 z-40 w-full">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/35 bg-gradient-to-br from-amber-500/25 to-emerald-500/20">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/35 bg-gradient-to-br from-amber-500/25 to-emerald-500/20">
               <Coffee className="h-4.5 w-4.5 text-amber-400" />
             </div>
             <div>
@@ -129,7 +129,9 @@ export default function PublicPassportPage({ fgId, onNavigate }) {
                   PASPOR PUBLIK
                 </span>
               </div>
-              <p className="text-[11px] text-stone-400">Verifikasi Ketertelusuran & Jejak Karbon</p>
+              <p className="hidden sm:block text-[10.5px] leading-tight text-stone-400">
+                Verifikasi Ketertelusuran & Jejak Karbon
+              </p>
             </div>
           </div>
 
