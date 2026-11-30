@@ -68,45 +68,55 @@ function drawFrontCanvas(batch, qrCanvas) {
   ctx.font = "700 18px 'Inter', sans-serif";
   ctx.fillText(`AUDIT: ${batch.status_audit.toUpperCase()}`, 74, 119);
 
+  const leftColMaxW = 596; // 674 (QR pad left edge) - 54 (left margin) - 24 (gap)
+
   // Batch ID
   ctx.fillStyle = "#fef3c7";
   ctx.font = "800 44px 'JetBrains Mono', monospace";
-  ctx.fillText(batch.fg_id, 54, 198);
+  ctx.fillText(batch.fg_id, 54, 198, leftColMaxW);
 
   // Origin & product
   const kabs = batch.summary?.kabupaten_list?.join(" & ") || "Aceh Tengah";
   ctx.fillStyle = "#d6d3d1";
   ctx.font = "600 22px 'Inter', sans-serif";
-  ctx.fillText(`Kopi Arabika Gayo Natural · Medium Roast`, 54, 240);
+  ctx.fillText(`Kopi Arabika Gayo Natural · Medium Roast`, 54, 240, leftColMaxW);
   ctx.fillStyle = "#a8a29e";
   ctx.font = "500 20px 'Inter', sans-serif";
   ctx.fillText(
     `Asal: ${kabs} (${batch.summary?.petani_count || 0} petani) · Cupping ${fm(batch.summary?.skor_cupping, 2)}`,
     54,
-    274
+    274,
+    leftColMaxW
   );
 
   // Highlight Carbon Metric Box
+  const metricBoxX = 54;
+  const metricBoxW = 560;
+  const metricPadX = 28;
+  const metricTextX = metricBoxX + metricPadX;
+  const metricMaxW = metricBoxW - metricPadX * 2;
+
   ctx.fillStyle = "rgba(12, 10, 9, 0.72)";
-  ctx.fillRect(54, 316, 560, 178);
+  ctx.fillRect(metricBoxX, 316, metricBoxW, 178);
   ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(54, 316, 560, 178);
+  ctx.strokeRect(metricBoxX, 316, metricBoxW, 178);
 
   ctx.fillStyle = "#fbbf24";
   ctx.font = "600 18px 'JetBrains Mono', monospace";
-  ctx.fillText("JEJAK KARBON PER KEMASAN (200 g)", 82, 358);
+  ctx.fillText("JEJAK KARBON PER KEMASAN (200 g)", metricTextX, 358, metricMaxW);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 56px 'JetBrains Mono', monospace";
-  ctx.fillText(`${fm(batch.karbon?.g_per_kemasan, 0)} g CO₂e`, 82, 424);
+  ctx.fillText(`${fm(batch.karbon?.g_per_kemasan, 0)} g CO₂e`, metricTextX, 424, metricMaxW);
 
   ctx.fillStyle = "#6ee7b7";
-  ctx.font = "500 20px 'JetBrains Mono', monospace";
+  ctx.font = "500 16px 'JetBrains Mono', monospace";
   ctx.fillText(
     `Intensitas: ${fm(batch.karbon?.per_kg, 2)} kg CO₂e/kg · Total batch ${fm(batch.karbon?.total, 1)} kg`,
-    82,
-    466
+    metricTextX,
+    466,
+    metricMaxW
   );
 
   // Footer
@@ -115,7 +125,8 @@ function drawFrontCanvas(batch, qrCanvas) {
   ctx.fillText(
     `Kemas: ${fmtDate(batch.tgl_kemas)} · Tujuan: ${batch.tujuan_distribusi}`,
     54,
-    562
+    562,
+    leftColMaxW
   );
 
   // Right-side QR Pad

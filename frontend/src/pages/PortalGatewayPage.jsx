@@ -277,8 +277,7 @@ export default function PortalGatewayPage({ onLoginSuccess, onNavigate }) {
 
       {/* Footer */}
       <footer className="mx-auto w-full max-w-6xl border-t border-stone-800/80 pt-4 text-center text-[11px] text-stone-500 sm:text-left">
-        AgroTrace Carbon Passport · Kelompok 8 ASDA 2026 · Perhitungan karbon berbasis{" "}
-        <code className="font-mono text-stone-400">agrotrace_lib.py</code>
+        AgroTrace Carbon Passport · Kopi Arabika Gayo Natural
       </footer>
     </div>
   );

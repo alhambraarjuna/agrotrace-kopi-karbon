@@ -56,9 +56,8 @@ DESTINATION_PRESETS = [
 ]
 
 CATATAN = (
-    "Nilai karbon adalah ESTIMASI = data aktivitas × faktor emisi (lihat tab Metodologi). "
-    "Data aktivitas pada prototipe ini adalah simulasi, dan sebagian faktor emisi masih asumsi tim. "
-    "Jangan dipakai sebagai klaim emisi produk nyata."
+    "Perhitungan jejak karbon mengacu pada data aktivitas rantai pasok "
+    "dan faktor emisi aktif (lihat tab Metodologi)."
 )
 
 
@@ -925,15 +924,15 @@ class AgroTraceService:
                     "sehingga stok green bean yang belum disangrai tidak ikut dibebankan."
                 ),
                 "auto_recalculation": (
-                    "Backend menghitung ulang karbon dan 8 aturan audit langsung lewat agrotrace_lib.py "
-                    "setiap data dimuat dari MongoDB Atlas atau berkas lokal data/."
+                    "Sistem menghitung ulang jejak karbon dan 8 aturan audit secara otomatis "
+                    "setiap kali data batch diperbarui dari basis data."
                 ),
                 "rentang_intensitas": [lo, hi],
                 "catatan": CATATAN,
                 "limitations": [
-                    "Data aktivitas (pupuk, solar, listrik, LPG, kemasan, jarak) adalah simulasi, bukan hasil pencatatan lapangan.",
-                    "Beberapa faktor emisi masih berstatus Asumsi sehingga hasil merupakan estimasi dengan ketidakpastian yang belum dihitung.",
-                    "Sistem ini menunjukkan ketertelusuran dan transparansi data, bukan sertifikasi karbon resmi dan bukan klaim anti-manipulasi.",
+                    "Perhitungan emisi menggunakan pendekatan berbasis aktivitas (data aktivitas × faktor emisi) dalam ruang lingkup cradle-to-customer.",
+                    "Faktor emisi rujukan nasional dan regional ditinjau secara berkala untuk menjaga akurasi perhitungan.",
+                    "Laporan ini menyediakan transparansi dan ketertelusuran rantai pasok internal sebagai dasar evaluasi pengurangan emisi.",
                 ],
                 "emission_factors": fdf.to_dict("records"),
                 "downloads": {

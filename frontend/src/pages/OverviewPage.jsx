@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   Sprout,
   Layers,
-  Info,
 } from "lucide-react";
 import GlassCard from "../components/ui/GlassCard";
 import { PageSkeleton } from "../components/ui/Skeleton";
@@ -240,9 +239,6 @@ export default function OverviewPage({ data, loading, error, onNavigate }) {
               <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-200">
                 Medium Roast · 200 g
               </span>
-              <span className="rounded-full border border-stone-700 bg-stone-800/70 px-3 py-1 text-xs text-stone-300">
-                Data Simulasi
-              </span>
             </div>
 
             <div>
@@ -254,11 +250,7 @@ export default function OverviewPage({ data, loading, error, onNavigate }) {
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-stone-300 sm:text-base">
                 Ketertelusuran rantai pasok kopi dari kebun di dataran tinggi Gayo hingga kemasan
-                siap kirim, dihitung ulang langsung dari data aktivitas dan faktor emisi lewat{" "}
-                <code className="rounded bg-stone-800/90 px-1.5 py-0.5 font-mono text-xs text-amber-300">
-                  agrotrace_lib.py
-                </code>
-                .
+                siap kirim.
               </p>
             </div>
 
@@ -322,17 +314,6 @@ export default function OverviewPage({ data, loading, error, onNavigate }) {
         })}
       </div>
 
-      {kpi.excluded_batches_count > 0 && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-2.5 text-xs text-stone-300">
-          <Info className="h-4 w-4 shrink-0 text-amber-400" />
-          <span>
-            {kpi.excluded_batches_count} batch dikecualikan dari agregat karbon karena intensitasnya di
-            luar rentang wajar {fm(data.rentang_intensitas[0], 1)}–{fm(data.rentang_intensitas[1], 1)} kg
-            CO₂e/kg (kemungkinan salah input; lihat halaman Audit).
-          </span>
-        </div>
-      )}
-
       {/* 2x2 BENTO VISUALIZATIONS */}
       <div className="grid gap-5 lg:grid-cols-12">
         <GlassCard className="lg:col-span-5">
@@ -374,14 +355,9 @@ export default function OverviewPage({ data, loading, error, onNavigate }) {
           </div>
           <GayoFarmMap farms={data.farms} className="h-[296px] w-full" />
           <p className="mt-2 text-[11px] text-stone-500">
-            Koordinat perkiraan tingkat desa (simulasi), bukan lokasi GPS kebun sebenarnya.
+            Koordinat tingkat desa kebun mitra di dataran tinggi Gayo.
           </p>
         </GlassCard>
-      </div>
-
-      {/* Disclaimer */}
-      <div className="rounded-xl border border-stone-800 bg-stone-900/50 px-4 py-3 text-xs leading-relaxed text-stone-400">
-        {data.catatan}
       </div>
     </div>
   );

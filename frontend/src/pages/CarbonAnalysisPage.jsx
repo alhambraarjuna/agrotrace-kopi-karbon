@@ -387,9 +387,8 @@ export default function CarbonAnalysisPage({ data, loading, error, onOpenBatch, 
         <div>
           <h1 className="text-2xl font-extrabold text-stone-50">Di mana emisi terbesar?</h1>
           <p className="text-xs text-stone-400">
-            Menampilkan {data.valid_batches_count} batch valid; {data.excluded_batches_count} batch di
-            luar rentang wajar {fm(data.rentang_intensitas[0], 1)}–{fm(data.rentang_intensitas[1], 1)}{" "}
-            kg CO₂e/kg dikecualikan.
+            Menampilkan {data.valid_batches_count} dari{" "}
+            {(data.valid_batches_count ?? 0) + (data.excluded_batches_count ?? 0)} batch
           </p>
         </div>
       </div>

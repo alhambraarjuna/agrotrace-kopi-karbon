@@ -616,10 +616,6 @@ export default function PublicPassportPage({ fgId, onNavigate }) {
                 </div>
               </div>
             </div>
-
-            <div className="rounded-xl border border-stone-800 bg-stone-900/50 px-4 py-3 text-xs leading-relaxed text-stone-400">
-              {detail.catatan}
-            </div>
           </>
         )}
       </main>

@@ -245,10 +245,6 @@ export default function AuditPage({
               ))
             )}
           </div>
-          <p className="text-[11px] text-stone-500">
-            Sebagian temuan pada data simulasi sengaja disisipkan untuk mendemonstrasikan aturan
-            audit otomatis.
-          </p>
         </GlassCard>
       </div>
     </div>

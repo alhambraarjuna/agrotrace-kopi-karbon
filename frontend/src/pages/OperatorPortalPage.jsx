@@ -588,8 +588,7 @@ export default function OperatorPortalPage({ token, user, onLogout }) {
                         Form Pencatatan Batch Baru
                       </h1>
                       <p className="text-xs text-stone-400">
-                        Karbon dan 8 aturan audit dihitung otomatis oleh backend{" "}
-                        <code className="font-mono text-amber-300">agrotrace_lib.py</code>
+                        Karbon dan 8 aturan audit dihitung otomatis oleh sistem backend.
                       </p>
                     </div>
                     <button
