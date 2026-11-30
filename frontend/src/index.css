@@ -99,6 +99,10 @@ input[type="range"].roast-slider::-moz-range-thumb {
 }
 
 /* Leaflet Dark Roastery Theme Overrides */
+.osm-dark-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%) saturate(65%);
+}
+
 .leaflet-container {
   background: #0e0b0a !important;
   font-family: "Inter", system-ui, sans-serif !important;

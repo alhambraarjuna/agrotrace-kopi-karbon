@@ -148,7 +148,7 @@ function PouchScene({ avgPerPackage, totalBatches }) {
   const sealGeo = useMemo(() => new THREE.BoxGeometry(1.94, 0.16, 0.14), []);
   const valveOuterGeo = useMemo(() => new THREE.CylinderGeometry(0.11, 0.11, 0.04, 24), []);
   const valveInnerGeo = useMemo(() => new THREE.CylinderGeometry(0.055, 0.055, 0.05, 16), []);
-  const labelGeo = useMemo(() => new THREE.PlaneGeometry(1.66, 2.18), []);
+  const labelGeo = useMemo(() => new THREE.PlaneGeometry(1.66, 1.98), []);
 
   const labelTex = useMemo(
     () => createLabelTexture(avgPerPackage, totalBatches),
@@ -225,16 +225,16 @@ function PouchScene({ avgPerPackage, totalBatches }) {
           <meshStandardMaterial color="#362419" roughness={0.35} metalness={0.55} />
         </mesh>
 
-        {/* Degassing Valve (front upper right) */}
-        <mesh geometry={valveOuterGeo} position={[0.48, 0.88, 0.31]} rotation={[Math.PI / 2, 0, 0]}>
+        {/* Degassing Valve (centered cleanly above label) */}
+        <mesh geometry={valveOuterGeo} position={[0, 1.03, 0.312]} rotation={[Math.PI / 2, 0, 0]}>
           <meshStandardMaterial color="#b4834b" metalness={0.8} roughness={0.25} />
         </mesh>
-        <mesh geometry={valveInnerGeo} position={[0.48, 0.88, 0.315]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh geometry={valveInnerGeo} position={[0, 1.03, 0.318]} rotation={[Math.PI / 2, 0, 0]}>
           <meshStandardMaterial color="#0c0a09" roughness={0.6} />
         </mesh>
 
         {/* Dynamic Front Label */}
-        <mesh geometry={labelGeo} position={[0, -0.04, 0.316]}>
+        <mesh geometry={labelGeo} position={[0, -0.11, 0.316]}>
           <meshPhysicalMaterial
             map={labelTex}
             roughness={0.38}
@@ -245,7 +245,7 @@ function PouchScene({ avgPerPackage, totalBatches }) {
         </mesh>
 
         {/* Back Accent Plate */}
-        <mesh geometry={labelGeo} position={[0, -0.04, -0.316]} rotation={[0, Math.PI, 0]}>
+        <mesh geometry={labelGeo} position={[0, -0.11, -0.316]} rotation={[0, Math.PI, 0]}>
           <meshStandardMaterial color="#18110d" roughness={0.6} metalness={0.15} />
         </mesh>
       </group>
