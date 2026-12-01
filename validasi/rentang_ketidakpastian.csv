@@ -1,0 +1,9 @@
+kode,min_rel,max_rel,status,catatan
+LISTRIK,0.85,1.15,USULAN,"Triangular di sekitar FE Sumatera Ex-Post 2020 (0,832); rentang 0,707-0,957 mencakup CM 2019 (0,94) dan tren bauran terbaru"
+LPG,0.95,1.05,USULAN,"IPCC 2006 Tier 1; rentang sempit"
+SOLAR,0.95,1.05,USULAN,"IPCC 2006 Tier 1; rentang sempit"
+N_LAPANGAN,0.8125,1.1875,BERSUMBER,"EF1 0,016 dengan CI 95% 0,013-0,019 (Hergoualc'h dkk. 2021 / IPCC 2019) -> 0,013/0,016 dan 0,019/0,016"
+N_PRODUKSI,0.85,1.15,USULAN,"Urea gas alam non-EU (3,99); rentang 3,39-4,59 mencakup EU BAT (3,50) hingga LCI ecoinvent (4,35)"
+TRUK,0.80,1.25,USULAN,"DESNZ 2025 HGV rigid diesel avg laden (0,19748); rentang 0,158-0,247 mencakup variasi muatan dan potensi emisi hulu WTT"
+FILM,0.85,1.15,USULAN,"DESNZ 2025 LDPE/LLDPE primer incl. forming (2,965); rentang 2,52-3,41 mencakup variasi polimer"
+KARDUS,0.85,1.15,USULAN,"DESNZ 2025 Paper and board: board primer (1,200); rentang 1,02-1,38 mencakup variasi kandungan daur ulang"

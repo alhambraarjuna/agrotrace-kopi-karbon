@@ -98,10 +98,14 @@ def main() -> None:
         code, _, detail = request_json("/api/batches/FG-GYO-2602-001")
         assert code == 200 and detail["fg_id"] == "FG-GYO-2602-001" and detail["status_audit"] == "Lulus"
         assert len(detail["audit"]) == 8 and len(detail["karbon"]["waterfall"]) == 7
-        emisi_df = pd.read_csv(ROOT_DIR / "data" / "emisi_per_batch.csv").set_index("fg_id")
-        ref = emisi_df.loc["FG-GYO-2602-001"]
-        assert abs(detail["karbon"]["total"] - float(ref["total_kgco2e"])) < 0.01
-        assert abs(detail["karbon"]["per_kg"] - float(ref["kgco2e_per_kg_sangrai"])) < 0.01
+        with (ROOT_DIR / "data" / "paspor.json").open("r", encoding="utf-8") as f:
+            raw_paspor_pub = json.load(f)
+        fdf_pub = pd.read_csv(ROOT_DIR / "data" / "faktor_emisi.csv")
+        F_pub = dict(zip(fdf_pub["kode"], fdf_pub["nilai"].astype(float)))
+        doc001 = next(d for d in raw_paspor_pub if d["fg_id"] == "FG-GYO-2602-001")
+        ref = hitung_karbon(doc001, F_pub)
+        assert abs(detail["karbon"]["total"] - float(ref["total"])) < 0.01
+        assert abs(detail["karbon"]["per_kg"] - float(ref["per_kg"])) < 0.01
         assert abs(detail["karbon"]["g_per_kemasan"] - float(ref["g_per_kemasan"])) < 0.2
 
         code, _, _ = request_json("/api/batches/INVALID-BATCH-999")
@@ -225,20 +229,26 @@ def main() -> None:
         for fe in meth["emission_factors"]:
             for fe_key in ["kode", "nama", "satuan", "nilai", "sumber", "status", "scope", "gwp_version", "data_year", "replacement_note"]:
                 assert fe_key in fe, f"Missing enriched FE key {fe_key} on {fe.get('kode')}"
+        assert all(fe["status"] == "Bersumber" for fe in meth["emission_factors"])
         sm = meth["standard_meta"]
         assert sm["version"] == "v1.1" and len(sm["principles"]) == 5 and len(sm["data_hierarchy"]) == 5 and len(sm["origin_labels"]) == 4
         cl = meth["claim_levels"]
         assert cl["current_level"] == 0 and cl["target_level"] == 2 and len(cl["levels"]) == 4
         assert len(meth["standards_map"]) >= 16
         assert len(meth["verified_references"]) == 7
+        assert all({"item", "result", "source", "status"} <= set(r.keys()) for r in meth["verified_references"])
         assert len(meth["quality_indicators"]) == 9
         cc = meth["compliance_checklist"]
         assert cc["total_items"] == 36 and len(cc["items"]) == 36 and sum(cc["summary"].values()) == 36
+        assert cc["items"][10]["status"] == "Terpenuhi"
         assert len(meth["validation_plan"]) == 12
         assert all("execution_status" in t for t in meth["validation_plan"])
         vr = meth["validation_results"]
         assert len(vr["tests_summary"]) == 5
-        assert vr["monte_carlo_v7"]["iterations"] == 1000 and len(vr["monte_carlo_v7"]["uncertainty_drivers"]) == 8
+        mc_v7 = vr["monte_carlo_v7"]
+        assert mc_v7["iterations"] == 1000 and len(mc_v7["uncertainty_drivers"]) == 8
+        for m_key in ["total_kgCO2e", "per_kg_sangrai", "g_per_kemasan"]:
+            assert {"base", "median", "p5_p95", "ci95"} <= set(mc_v7["metrics"][m_key].keys())
         assert len(meth["roadmap_phases"]) == 4
 
         # Company blocked from input/delete -> 403

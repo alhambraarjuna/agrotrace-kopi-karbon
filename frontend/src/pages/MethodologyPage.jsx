@@ -72,6 +72,7 @@ const TONE_BADGE_MAP = {
   Berikutnya: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   Direncanakan: "border-stone-700 bg-stone-800/70 text-stone-300",
   Terverifikasi: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  "Terverifikasi (sekunder 2020)": "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   "Terverifikasi (sebagian)": "border-amber-500/40 bg-amber-500/15 text-amber-300",
   "Perlu cek ulang": "border-amber-500/40 bg-amber-500/15 text-amber-300",
   Lulus: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
@@ -383,7 +384,20 @@ function StandardsAndRulesTab({ data }) {
                   <td className="py-3 pr-3 font-medium text-amber-200 leading-relaxed">
                     {ref.result}
                   </td>
-                  <td className="py-3 pr-3 text-stone-400 leading-relaxed">{ref.source}</td>
+                  <td className="py-3 pr-3 text-stone-400 leading-relaxed">
+                    {ref.url ? (
+                      <a
+                        href={ref.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-amber-300 underline decoration-amber-500/40 underline-offset-2 transition hover:text-amber-200"
+                      >
+                        {ref.source} ↗
+                      </a>
+                    ) : (
+                      ref.source
+                    )}
+                  </td>
                   <td className="py-3 whitespace-nowrap">
                     <PillBadge label={ref.status} />
                   </td>
@@ -803,11 +817,11 @@ function ValidationAndRoadmapTab({ data }) {
   const testsSummary = vr.tests_summary || [];
   const mc = vr.monte_carlo_v7 || {};
   const mcMetrics = mc.metrics || {};
-  const pkg = mcMetrics.per_package_g || {};
-  const roast = mcMetrics.per_kg_roast || {};
-  const totalKg = mcMetrics.total_kg || {};
+  const pkg = mcMetrics.g_per_kemasan || {};
+  const roast = mcMetrics.per_kg_sangrai || {};
+  const totalKg = mcMetrics.total_kgCO2e || {};
   const drivers = mc.uncertainty_drivers || [];
-  const maxDriverShare = Math.max(...drivers.map((d) => Number(d.share_pct || 0)), 30);
+  const maxDriverShare = Math.max(...drivers.map((d) => Number(d.share_pct || 0)), 45);
 
   return (
     <div className="space-y-6">
@@ -898,8 +912,8 @@ function ValidationAndRoadmapTab({ data }) {
             <div className="flex items-center gap-2">
               <Activity className="h-4.5 w-4.5 text-amber-400" />
               <h2 className="text-base font-bold text-stone-100">
-                Hasil Monte Carlo V7 (Baseline {fm(mc.iterations, 0)} Iterasi, Aktivitas ±
-                {fm(mc.activity_uncertainty_pct, 0)}%)
+                Hasil Monte Carlo V7 ({fm(mc.iterations, 0)} Iterasi, Aktivitas ±
+                {fm(mc.activity_uncertainty_pct, 0)}%, 8 FE Bersumber)
               </h2>
             </div>
             <span className="font-mono text-xs text-stone-400">
@@ -916,11 +930,11 @@ function ValidationAndRoadmapTab({ data }) {
                 Median {fm(pkg.median, 1)} g CO₂e
               </div>
               <div className="mt-1 text-xs text-emerald-200/90">
-                CI 95%: {fm(pkg.ci95?.[0], 1)}–{fm(pkg.ci95?.[1], 1)} g
+                CI 95%: {fm(pkg.ci95?.[0], 2)}–{fm(pkg.ci95?.[1], 2)} g
               </div>
               <div className="mt-0.5 text-[11px] text-stone-400">
-                Dasar: {fm(pkg.baseline, 1)} g · P5–P95: {fm(pkg.p5_p95?.[0], 1)}–
-                {fm(pkg.p5_p95?.[1], 1)} g
+                Dasar: {fm(pkg.base, 1)} g · P5–P95: {fm(pkg.p5_p95?.[0], 2)}–
+                {fm(pkg.p5_p95?.[1], 2)} g
               </div>
             </div>
 
@@ -935,7 +949,7 @@ function ValidationAndRoadmapTab({ data }) {
                 CI 95%: {fm(roast.ci95?.[0], 3)}–{fm(roast.ci95?.[1], 3)} kg
               </div>
               <div className="mt-0.5 text-[11px] text-stone-400">
-                Dasar: {fm(roast.baseline, 3)} kg · P5–P95: {fm(roast.p5_p95?.[0], 3)}–
+                Dasar: {fm(roast.base, 3)} kg · P5–P95: {fm(roast.p5_p95?.[0], 3)}–
                 {fm(roast.p5_p95?.[1], 3)} kg
               </div>
             </div>
@@ -951,7 +965,7 @@ function ValidationAndRoadmapTab({ data }) {
                 CV {fm(mc.cv_pct, 1)}% (target ambang ±30%)
               </div>
               <div className="mt-0.5 text-[11px] text-stone-400">
-                Total agregat: {fm(totalKg.median, 0)} kg (dasar {fm(totalKg.baseline, 0)} kg)
+                Total agregat: {fm(totalKg.median, 0)} kg (dasar {fm(totalKg.base, 0)} kg)
               </div>
             </div>
           </div>
@@ -966,17 +980,17 @@ function ValidationAndRoadmapTab({ data }) {
 
             <div className="space-y-2.5">
               {drivers.map((d) => {
-                const style = driverTagStyle(d.tag);
+                const style = driverTagStyle(d.category);
                 const widthPct = Math.max(2.5, (Number(d.share_pct || 0) / maxDriverShare) * 100);
                 return (
-                  <div key={d.name} className="space-y-1">
+                  <div key={d.label} className="space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-stone-100">{d.name}</span>
+                        <span className="font-mono font-semibold text-stone-100">{d.label}</span>
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.pill}`}
                         >
-                          {d.tag}
+                          {d.category}
                         </span>
                       </div>
                       <span className="font-metric font-bold text-stone-200">
