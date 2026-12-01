@@ -210,6 +210,31 @@ def main() -> None:
         assert code == 200 and len(aud_all["rules"]) == 8 and aud_all["summary"]["pass_count"] + aud_all["summary"]["review_count"] == 229
         code, _, meth = request_json("/api/methodology", headers=comp_hdrs)
         assert code == 200 and len(meth["emission_factors"]) == 8
+        for legacy_key in [
+            "system_boundary",
+            "formula",
+            "mass_allocation",
+            "auto_recalculation",
+            "rentang_intensitas",
+            "catatan",
+            "limitations",
+            "emission_factors",
+            "downloads",
+        ]:
+            assert legacy_key in meth, f"Missing legacy key in /api/methodology: {legacy_key}"
+        for fe in meth["emission_factors"]:
+            for fe_key in ["kode", "nama", "satuan", "nilai", "sumber", "status", "scope", "gwp_version", "data_year", "replacement_note"]:
+                assert fe_key in fe, f"Missing enriched FE key {fe_key} on {fe.get('kode')}"
+        sm = meth["standard_meta"]
+        assert sm["version"] == "v1.0" and len(sm["principles"]) == 5 and len(sm["data_hierarchy"]) == 5 and len(sm["origin_labels"]) == 4
+        cl = meth["claim_levels"]
+        assert cl["current_level"] == 0 and cl["target_level"] == 2 and len(cl["levels"]) == 4
+        assert len(meth["standards_map"]) >= 16
+        assert len(meth["quality_indicators"]) == 9
+        cc = meth["compliance_checklist"]
+        assert cc["total_items"] == 36 and len(cc["items"]) == 36 and sum(cc["summary"].values()) == 36
+        assert len(meth["validation_plan"]) == 12
+        assert len(meth["roadmap_phases"]) == 4
 
         # Company blocked from input/delete -> 403
         for ep, m, b in [

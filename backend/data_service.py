@@ -60,6 +60,385 @@ CATATAN = (
     "dan faktor emisi aktif (lihat tab Metodologi)."
 )
 
+_FE_METADATA: dict[str, dict[str, str]] = {
+    "LISTRIK": {
+        "scope": "Berbasis lokasi (grid Sumatera)",
+        "gwp_version": "CO₂e grid (cek ulang)",
+        "data_year": "2019",
+        "replacement_note": "Target penggantian Fase 2 (verifikasi dokumen ESDM/JCM asli)",
+    },
+    "LPG": {
+        "scope": "Pembakaran",
+        "gwp_version": "IPCC 2006 / Cek ulang AR6",
+        "data_year": "2006",
+        "replacement_note": "",
+    },
+    "SOLAR": {
+        "scope": "Pembakaran",
+        "gwp_version": "IPCC 2006 / Cek ulang AR6",
+        "data_year": "2006",
+        "replacement_note": "",
+    },
+    "N_LAPANGAN": {
+        "scope": "Emisi lahan langsung (Tier 1)",
+        "gwp_version": "IPCC AR6 (N₂O = 273)",
+        "data_year": "2019",
+        "replacement_note": "",
+    },
+    "N_PRODUKSI": {
+        "scope": "Produksi (hulu pabrik)",
+        "gwp_version": "Asumsi (belum ditetapkan)",
+        "data_year": "Fase 2",
+        "replacement_note": "Target penggantian Fase 2",
+    },
+    "TRUK": {
+        "scope": "Transportasi (tank-to-wheel / estimasi)",
+        "gwp_version": "Asumsi (belum ditetapkan)",
+        "data_year": "Fase 2",
+        "replacement_note": "Target penggantian Fase 2",
+    },
+    "FILM": {
+        "scope": "Produksi material kemasan (cradle-to-gate)",
+        "gwp_version": "Asumsi (belum ditetapkan)",
+        "data_year": "Fase 2",
+        "replacement_note": "Target penggantian Fase 2",
+    },
+    "KARDUS": {
+        "scope": "Produksi material kemasan (cradle-to-gate)",
+        "gwp_version": "Asumsi (belum ditetapkan)",
+        "data_year": "Fase 2",
+        "replacement_note": "Target penggantian Fase 2",
+    },
+}
+
+_STANDARD_META: dict[str, Any] = {
+    "version": "v1.0",
+    "effective_date": "30 November 2026",
+    "cfp_classification": "CFP Parsial (Cradle-to-Customer)",
+    "functional_unit": "1 kemasan 200 g kopi sangrai biji utuh medium roast",
+    "additional_units": [
+        "1 kg kopi sangrai",
+        "1 kg setara green coffee (I_GC = I_sangrai × y_sangrai)",
+    ],
+    "gwp_reference": "IPCC AR6 (100 tahun; N₂O = 273)",
+    "cutoff_rule": (
+        "Item <1% dari massa, energi, atau emisi boleh dikecualikan dengan total pengecualian maksimal 5% (usulan tim)."
+    ),
+    "allocation_rule": (
+        "Alokasi massa untuk pembagian emisi hulu lot green bean ke batch roasting; "
+        "perlakuan kulit ceri dan hasil samping dicatat untuk keputusan dan uji sensitivitas."
+    ),
+    "luc_biogenic_policy": (
+        "Perubahan penggunaan lahan dan karbon biogenik saat ini dikecualikan dari total "
+        "dan diarahkan untuk pelaporan terpisah (ISO 14067 & GHG Protocol)."
+    ),
+    "principles": [
+        {
+            "name": "Relevansi",
+            "meaning": "Memilih batas sistem, sumber emisi, dan data yang mencerminkan jejak karbon nyata produk kopi.",
+            "application": "Fokus penuh pada 6 tahap utama dari kebun Arabika Gayo hingga pengiriman kemasan 200 g.",
+        },
+        {
+            "name": "Kelengkapan",
+            "meaning": "Mencakup seluruh sumber emisi signifikan dalam batas sistem atau mencatat pengecualian secara tegas.",
+            "application": "Menerapkan kriteria cut-off <1% per item (maks 5% total) dan daftar pos tidak termasuk.",
+        },
+        {
+            "name": "Konsistensi",
+            "meaning": "Menggunakan metodologi, alokasi massa, unit fungsional, dan GWP yang seragam antar-batch.",
+            "application": "Perhitungan seragam lewat mesin hitung pusat dengan intensitas per kemasan 200 g dan per kg sangrai.",
+        },
+        {
+            "name": "Akurasi",
+            "meaning": "Mengurangi bias dan ketidakpastian sejauh memungkinkan melalui data terukur dan audit otomatis.",
+            "application": "Audit data otomatis R1–R8 di setiap batch dan agenda penghapusan faktor emisi asumsi di Fase 2.",
+        },
+        {
+            "name": "Transparansi",
+            "meaning": "Menyajikan sumber faktor emisi, asumsi, asal data, dan keterbatasan secara terbuka bagi peninjau.",
+            "application": "Register faktor emisi berversi dan Pernyataan Kesesuaian ISO 14067 / ISO 22005 terbuka di halaman Metodologi.",
+        },
+    ],
+    "data_hierarchy": [
+        {
+            "tier": 1,
+            "title": "Primer terukur",
+            "description": "Data hasil pengukuran langsung (meteran kWh, timbangan terkalibrasi, struk LPG/BBM, surat jalan).",
+        },
+        {
+            "tier": 2,
+            "title": "Primer dilaporkan mitra",
+            "description": "Catatan operasional petani, unit pascapanen, huller, dan roastery mitra yang diverifikasi silang.",
+        },
+        {
+            "tier": 3,
+            "title": "Sekunder spesifik wilayah / sektor",
+            "description": "Faktor emisi resmi wilayah/sektor terkait (mis. grid PLN sistem Sumatera Kementerian ESDM / JCM).",
+        },
+        {
+            "tier": 4,
+            "title": "Sekunder generik IPCC / LCI",
+            "description": "Faktor emisi baku IPCC 2006 / 2019 Refinement atau basis data LCI terakreditasi.",
+        },
+        {
+            "tier": 5,
+            "title": "Asumsi tim sementara bertenggat",
+            "description": "Estimasi awal tim (pupuk hulu, truk, film, kardus) yang ditandai wajib diganti pada Fase 2.",
+        },
+    ],
+    "origin_labels": [
+        {
+            "label": "Terukur",
+            "meaning": "Diambil langsung dari instrumen pengukuran atau bukti transaksi resmi di lapangan.",
+            "claim_eligibility": "Memenuhi syarat hingga Tingkat 1–3.",
+        },
+        {
+            "label": "Dilaporkan mitra",
+            "meaning": "Diinput dan dilaporkan petani atau operator mitra tanpa lampiran bukti alat ukur langsung.",
+            "claim_eligibility": "Memenuhi syarat Tingkat 1–2 setelah melewati audit konsistensi.",
+        },
+        {
+            "label": "Estimasi",
+            "meaning": "Diturunkan dari konversi teknis, parameter rata-rata, atau faktor emisi sekunder resmi.",
+            "claim_eligibility": "Memenuhi syarat Tingkat 1–2 bila asumsi dan referensi didokumentasikan.",
+        },
+        {
+            "label": "Simulasi",
+            "meaning": "Data contoh atau pemodelan skenario internal untuk keperluan uji sistem dan what-if.",
+            "claim_eligibility": "Hanya Tingkat 0 (Indikatif); dilarang untuk klaim emisi komersial.",
+        },
+    ],
+}
+
+_CLAIM_LEVELS: dict[str, Any] = {
+    "current_level": 0,
+    "target_level": 2,
+    "levels": [
+        {
+            "level": 0,
+            "name": "Indikatif",
+            "badge": "Status Saat Ini",
+            "requirement": "Metode terdokumentasi dan seluruh status faktor emisi terbuka.",
+            "allowed_claim": "Estimasi internal, belum diverifikasi",
+        },
+        {
+            "level": 1,
+            "name": "Terperiksa internal",
+            "badge": "Gerbang A",
+            "requirement": "Seluruh item inti checklist terpenuhi dan hitung ulang independen (V1–V3) lulus.",
+            "allowed_claim": "Estimasi terperiksa tim",
+        },
+        {
+            "level": 2,
+            "name": "Ditinjau sejawat",
+            "badge": "Target",
+            "requirement": "Tinjauan ahli independen (ISO/TS 14071) selesai dan seluruh temuan telah ditanggapi.",
+            "allowed_claim": "Ditinjau sejawat",
+        },
+        {
+            "level": 3,
+            "name": "Diverifikasi pihak ketiga",
+            "badge": "Klaim Publik",
+            "requirement": "Verifikasi lembaga terakreditasi sesuai ISO 14064-3 dan ISO 14065.",
+            "allowed_claim": "Klaim publik sebatas ruang lingkup verifikasi",
+        },
+    ],
+}
+
+_STANDARDS_MAP: list[dict[str, str]] = [
+    {
+        "code": "ISO 14067:2018",
+        "layer": "Karbon",
+        "status": "Utama",
+        "role": "Kerangka utama penghitungan Carbon Footprint of Products (CFP) parsial cradle-to-customer dan pelaporan.",
+    },
+    {
+        "code": "ISO 14040:2006 & ISO 14044:2006",
+        "layer": "Karbon",
+        "status": "Utama",
+        "role": "Landasan prinsip LCA, penentuan unit fungsional, alokasi massa, dan tinjauan kritis.",
+    },
+    {
+        "code": "GHG Protocol Product Standard (2011)",
+        "layer": "Karbon",
+        "status": "Pendukung",
+        "role": "Panduan praktis inventarisasi produk, pelaporan perubahan penggunaan lahan terpisah, dan manajemen kualitas data.",
+    },
+    {
+        "code": "IPCC 2019 Refinement Vol. 4 AFOLU",
+        "layer": "Karbon",
+        "status": "Pendukung",
+        "role": "Sudah dipakai sebagai dasar faktor EF1 iklim basah untuk emisi langsung N₂O pupuk di lahan.",
+    },
+    {
+        "code": "IPCC 2006 Guidelines Vol. 2",
+        "layer": "Karbon",
+        "status": "Pendukung",
+        "role": "Sudah dipakai untuk faktor emisi pembakaran LPG dan Solar berbasis nilai kalor netto (NCV).",
+    },
+    {
+        "code": "IPCC AR6 GWP 100 tahun",
+        "layer": "Karbon",
+        "status": "Pendukung",
+        "role": "Sudah dipakai untuk faktor konversi N₂O = 273; menjadi acuan harmonisasi seluruh FE pembakaran pada Fase 2.",
+    },
+    {
+        "code": "ISO 22005:2007",
+        "layer": "Ketertelusuran",
+        "status": "Utama",
+        "role": "Prinsip desain dan implementasi sistem ketertelusuran satu langkah mundur dan maju pada rantai pangan & kopi.",
+    },
+    {
+        "code": "GS1 Global Traceability Standard",
+        "layer": "Ketertelusuran",
+        "status": "Pendukung",
+        "role": "Acuan struktur identifier unik (GTIN, GLN, nomor batch/lot) untuk kesiapan integrasi rantai pasok global.",
+    },
+    {
+        "code": "GS1 EPCIS 2.0 & CBV",
+        "layer": "Ketertelusuran",
+        "status": "Pendukung",
+        "role": "Arah standar interoperabilitas pertukaran event ketertelusuran (panen, transformasi, pengemasan, kirim).",
+    },
+    {
+        "code": "EUDR — Regulation (EU) 2023/1115",
+        "layer": "Regulasi",
+        "status": "Bersyarat",
+        "role": "Wajib bila ekspor ke UE (geolokasi plot & bebas deforestasi 31 Des 2020); berlaku 30 Des 2026 (besar/menengah) & 30 Jun 2027 (mikro/kecil) sesuai Reg. (EU) 2025/2650.",
+    },
+    {
+        "code": "ISO/TS 14071:2014",
+        "layer": "Verifikasi",
+        "status": "Utama",
+        "role": "Pedoman proses tinjauan kritis dan kompetensi peninjau sejawat independen untuk mencapai Klaim Tingkat 2.",
+    },
+    {
+        "code": "ISO 14064-3:2019 & ISO 14065",
+        "layer": "Verifikasi",
+        "status": "Bersyarat",
+        "role": "Standar audit/verifikasi pernyataan GRK serta persyaratan lembaga validasi/verifikasi untuk Klaim Publik (Tingkat 3).",
+    },
+    {
+        "code": "ISO 14025 & PCR",
+        "layer": "Verifikasi",
+        "status": "Opsional",
+        "role": "Acuan deklarasi produk lingkungan Tipe III bila di masa depan membutuhkan perbandingan antar-produk melalui PCR kopi.",
+    },
+    {
+        "code": "ISO 19011:2018",
+        "layer": "Verifikasi",
+        "status": "Pendukung",
+        "role": "Pedoman pelaksanaan audit internal kepatuhan data dan kesiapan tinjauan sebelum masuk verifikasi eksternal.",
+    },
+    {
+        "code": "JCGM 100:2008 (GUM)",
+        "layer": "Pengukuran",
+        "status": "Pendukung",
+        "role": "Kerangka evaluasi dan perambatan ketidakpastian pengukuran data aktivitas menuju analisis Monte Carlo Fase 2.",
+    },
+    {
+        "code": "OIML R76 & Metrologi Legal RI",
+        "layer": "Pengukuran",
+        "status": "Pendukung",
+        "role": "Persyaratan kalibrasi dan tera timbangan non-otomatis untuk bobot ceri, green bean, roasting, dan kemasan 200 g.",
+    },
+    {
+        "code": "Protokol Cupping SCA",
+        "layer": "Mutu",
+        "status": "Pendukung",
+        "role": "Standar evaluasi skor mutu sensorik green bean Arabika Gayo (di luar perhitungan karbon, terintegrasi pada paspor lot).",
+    },
+]
+
+_COMPLIANCE_ITEMS: list[dict[str, Any]] = [
+    {"no": 1, "category": "Karbon", "title": "Tujuan, pembaca & tingkat klaim dinyatakan jelas", "is_core": True, "status": "Sebagian", "note": "Tingkat klaim 0–3 terdokumentasi; sasaran pembaca komersial eksternal ditetapkan pada fase lanjutan."},
+    {"no": 2, "category": "Karbon", "title": "Unit fungsional & penyebut intensitas konsisten", "is_core": True, "status": "Sebagian", "note": "Kemasan 200 g dan kg sangrai aktif; evaluasi selisih 1–5% penyebut dijadwalkan pada V7."},
+    {"no": 3, "category": "Karbon", "title": "Batas sistem & daftar pos termasuk/dikecualikan jelas", "is_core": True, "status": "Terpenuhi", "note": "Ruang lingkup cradle-to-customer 6 tahap serta pos dikecualikan terbuka di API & UI."},
+    {"no": 4, "category": "Karbon", "title": "Kriteria cut-off (<1% item, maks 5% total) dinyatakan", "is_core": False, "status": "Terpenuhi", "note": "Ditetapkan dan ditampilkan resmi pada halaman Metodologi v1.0."},
+    {"no": 5, "category": "Karbon", "title": "Emisi perubahan penggunaan lahan (LUC) dilaporkan", "is_core": False, "status": "Belum", "note": "Saat ini dikecualikan; membutuhkan data historis tutupan lahan plot untuk pelaporan terpisah."},
+    {"no": 6, "category": "Karbon", "title": "Karbon biogenik & penyerapan dilaporkan terpisah", "is_core": False, "status": "Sebagian", "note": "Kebijakan pemisahan sudah dicatat pada batas sistem; kuantifikasi serapan pohon naungan belum dihitung."},
+    {"no": 7, "category": "Karbon", "title": "Alokasi massa didokumentasikan sesuai hierarki ISO", "is_core": True, "status": "Sebagian", "note": "Alokasi hulu lot green bean berjalan; uji sensitivitas nilai ekonomi kulit ceri disiapkan di Fase 2."},
+    {"no": 8, "category": "Karbon", "title": "Satu versi GWP dinyatakan & konsisten di seluruh FE", "is_core": True, "status": "Sebagian", "note": "IPCC AR6 (N₂O = 273) aktif pada N_LAPANGAN; FE pembakaran (IPCC 2006) menunggu harmonisasi Fase 2."},
+    {"no": 9, "category": "Karbon", "title": "Rumus dasar & contoh hitung transparan", "is_core": False, "status": "Terpenuhi", "note": "Rumus aktivitas × FE, contoh LPG, alokasi hulu, I_GC, N₂O Tier 1, dan ε terdokumentasi."},
+    {"no": 10, "category": "Karbon", "title": "Register faktor emisi memuat sumber, tahun & status", "is_core": False, "status": "Terpenuhi", "note": "Seluruh 8 FE terregister lengkap dengan lingkup, versi GWP, tahun data, dan status."},
+    {"no": 11, "category": "Karbon", "title": "FE berstatus Asumsi diganti dengan sumber terukur/resmi", "is_core": True, "status": "Belum", "note": "4 FE (N_PRODUKSI, TRUK, FILM, KARDUS) masih Asumsi dan LISTRIK perlu cek ulang di Fase 2."},
+    {"no": 12, "category": "Karbon", "title": "Lingkup FE konsisten (pembakaran vs siklus hidup/WTT)", "is_core": False, "status": "Belum", "note": "Harmonisasi well-to-wheel / cradle-to-gate di seluruh FE dijadwalkan pada pembaruan Fase 2."},
+    {"no": 13, "category": "Karbon", "title": "Sumber emisi kebun lengkap atau pengecualian tertulis", "is_core": False, "status": "Belum diketahui", "note": "Memerlukan verifikasi inventarisasi aktivitas kebun (pestisida, herbisida, pengapuran) di lapangan."},
+    {"no": 14, "category": "Karbon", "title": "Data aktivitas primer disertai bukti terverifikasi", "is_core": True, "status": "Belum diketahui", "note": "Perlu lampiran bukti timbang, struk energi, dan surat jalan pada pencatatan mitra."},
+    {"no": 15, "category": "Karbon", "title": "Analisis ketidakpastian kuantitatif CFP dilakukan", "is_core": True, "status": "Belum", "note": "Simulasi ketidakpastian Monte Carlo ditargetkan pada Fase 2 untuk klaim Tingkat 2."},
+    {"no": 16, "category": "Karbon", "title": "Analisis sensitivitas kontributor utama terdokumentasi", "is_core": False, "status": "Sebagian", "note": "Simulasi What-If interaktif sudah tersedia; sensitivitas skenario alokasi & FE dituntaskan di Fase 2."},
+    {"no": 17, "category": "Karbon", "title": "Benchmark terhadap literatur kopi pasca-harmonisasi", "is_core": False, "status": "Belum", "note": "Akan dilakukan setelah seluruh FE Asumsi diganti dan konversi setara green coffee I_GC distandarkan."},
+    {"no": 18, "category": "Karbon", "title": "Keterbatasan metodologi dinyatakan secara eksplisit", "is_core": False, "status": "Terpenuhi", "note": "Daftar keterbatasan batas sistem dan peninjauan berkala tampil langsung pada halaman Metodologi."},
+    {"no": 19, "category": "Karbon", "title": "Asal data dilabeli per catatan (Terukur/Mitra/Estimasi/Simulasi)", "is_core": True, "status": "Belum diketahui", "note": "Klasifikasi label ditetapkan; penerapan penandaan per-record pada skema input disiapkan berikutnya."},
+    {"no": 20, "category": "Ketertelusuran", "title": "ID lot & batch unik saling terhubung antar tahap", "is_core": True, "status": "Terpenuhi", "note": "Setiap FG batch terhubung unik ke batch roasting, lot green bean, dan catatan panen kebun."},
+    {"no": 21, "category": "Ketertelusuran", "title": "Relasi kebun–lot–batch–pelanggan tertelusur penuh", "is_core": True, "status": "Sebagian", "note": "Grafik aliran massa dan rincian paspor terhubung; cakupan hingga penerima akhir B2B terus diperkuat."},
+    {"no": 22, "category": "Ketertelusuran", "title": "Neraca massa per tahap diverifikasi otomatis", "is_core": True, "status": "Sebagian", "note": "Aturan audit massa R1–R4 berjalan; ambang formal ε ≤ 5% difinalkan di Gerbang B–C."},
+    {"no": 23, "category": "Ketertelusuran", "title": "Prinsip satu langkah mundur & satu langkah maju tercatat", "is_core": False, "status": "Sebagian", "note": "Identitas pemasok hulu & tujuan distribusi tercatat; nomor kontak/dokumen serah-terima disempurnakan."},
+    {"no": 24, "category": "Ketertelusuran", "title": "Geolokasi tingkat plot (titik/poligon kebun EUDR)", "is_core": False, "status": "Belum", "note": "Saat ini tersedia 36 koordinat tingkat desa; pemetaan poligon batas plot dijadwalkan di Fase 3."},
+    {"no": 25, "category": "Ketertelusuran", "title": "Uji bebas deforestasi batas tanggal 31 Des 2020", "is_core": False, "status": "Belum", "note": "Bergantung pada kelengkapan poligon plot Fase 3 sebelum verifikasi spasial dilakukan."},
+    {"no": 26, "category": "Ketertelusuran", "title": "Event rantai pasok & dukungan ekspor GS1 EPCIS 2.0", "is_core": False, "status": "Belum diketahui", "note": "Struktur event internal sudah ada; pemetaan ekspor XML/JSON-LD EPCIS dievaluasi di Fase 3."},
+    {"no": 27, "category": "Ketertelusuran", "title": "Penggunaan identifier standar GS1 (GTIN, GLN, Batch/Lot)", "is_core": False, "status": "Belum", "note": "Saat ini memakai penomoran internal FG-GYO / RPT / GRN; pemetaan kode GS1 direncanakan di Fase 3."},
+    {"no": 28, "category": "Ketertelusuran", "title": "Jejak audit perubahan data historis (audit trail)", "is_core": False, "status": "Belum diketahui", "note": "Metadata created_by & created_at tercatat saat input; log revisi/penghapusan penuh disiapkan."},
+    {"no": 29, "category": "Ketertelusuran", "title": "Aturan audit kualitas data otomatis (R1–R8) aktif", "is_core": False, "status": "Terpenuhi", "note": "Delapan aturan audit berjalan otomatis setiap pemuatan data dan penambahan batch baru."},
+    {"no": 30, "category": "Ketertelusuran", "title": "Uji simulasi penarikan kembali (recall) terdokumentasi", "is_core": False, "status": "Belum", "note": "Target waktu penelusuran ≤1 jam (uji V9) dijadwalkan pada Fase 3."},
+    {"no": 31, "category": "Verifikasi & Tata Kelola", "title": "Hitung ulang independen di luar sistem utama", "is_core": True, "status": "Belum", "note": "Rencana uji V1–V3 oleh evaluator eksternal menggunakan spreadsheet/skrip terpisah belum dijalankan."},
+    {"no": 32, "category": "Verifikasi & Tata Kelola", "title": "Pengujian perangkat lunak /api/simulate & hitung ulang", "is_core": False, "status": "Terpenuhi", "note": "Terverifikasi otomatis lewat test_backend.py termasuk uji paritas agrotrace_lib dan RBAC."},
+    {"no": 33, "category": "Verifikasi & Tata Kelola", "title": "Tinjauan sejawat ahli independen (ISO/TS 14071)", "is_core": False, "status": "Belum", "note": "Dijadwalkan pada Fase 4 setelah Gerbang A–C terpenuhi untuk mencapai Klaim Tingkat 2."},
+    {"no": 34, "category": "Verifikasi & Tata Kelola", "title": "Pernyataan kesesuaian ISO 14067 di halaman Metodologi", "is_core": False, "status": "Terpenuhi", "note": "36 item checklist beserta ringkasan status ditampilkan transparan pada tab Checklist & Mutu."},
+    {"no": 35, "category": "Verifikasi & Tata Kelola", "title": "Kontrol versi faktor emisi dan metode penetapan standar", "is_core": False, "status": "Sebagian", "note": "Versi metode v1.0 (30 Nov 2026) & versi FE aktif; riwayat rilis FE otomatis antar-periode disempurnakan."},
+    {"no": 36, "category": "Verifikasi & Tata Kelola", "title": "Kontrol akses berbasis peran (RBAC 3 peran) aktif", "is_core": False, "status": "Terpenuhi", "note": "Pemisahan akses company, operator (petani), field_admin (admin), serta paspor QR publik berjalan."},
+]
+
+_VALIDATION_PLAN: list[dict[str, str]] = [
+    {"code": "V1", "name": "Hitung ulang independen manual", "procedure": "Pilih 3 batch acak dan hitung ulang 12 komponen emisi menggunakan lembar kerja independen dari data aktivitas & FE.", "pass_criteria": "Selisih total & per kemasan ≤ 0,1%.", "evidence": "Lembar kerja verifikasi V1 & log perbandingan."},
+    {"code": "V2", "name": "Uji paritas perangkat lunak inti", "procedure": "Jalankan uji otomatis yang membandingkan respons API dengan keluaran langsung fungsi hitung pusat untuk seluruh batch.", "pass_criteria": "Selisih = 0,00 kg CO₂e dan status audit 100% identik.", "evidence": "Log lulus test_backend.py & laporan CI."},
+    {"code": "V3", "name": "Validasi skenario simulasi What-If", "procedure": "Uji pengurangan terukur pupuk N, LPG, listrik, dan kemasan via POST /api/simulate melawan perhitungan manual.", "pass_criteria": "Selisih baseline & skenario ≤ 0,02 kg CO₂e.", "evidence": "Hasil uji paritas simulasi backend."},
+    {"code": "V4", "name": "Audit sumber & versi GWP faktor emisi", "procedure": "Verifikasi dokumen asli ESDM/JCM (grid Sumatera), konversi IPCC 2006 ke AR6, dan penggantian 4 FE asumsi.", "pass_criteria": "100% FE berstatus Bersumber dengan satu versi GWP AR6.", "evidence": "Arsip PDF rujukan & Register FE v2."},
+    {"code": "V5", "name": "Pemeriksaan kelengkapan ID & 6 tahap", "procedure": "Periksa integritas relasi ID panen–green–roasting–kemasan pada seluruh batch aktif di basis data.", "pass_criteria": "Cakupan rantai lengkap ≥ 98% batch tanpa relasi yatim.", "evidence": "Ringkasan integritas state & log audit."},
+    {"code": "V6", "name": "Uji neraca massa antar-tahap (ε)", "procedure": "Evaluasi galat massa ε = |Σm_out − k·Σm_in| / (k·Σm_in) dari ceri panen hingga kemasan 200 g serta aturan R1–R4.", "pass_criteria": "Nilai ε ≤ 5% pada setiap tahap transformasi.", "evidence": "Laporan audit R1–R8 & metrik Sankey."},
+    {"code": "V7", "name": "Audit konsistensi penyebut unit fungsional", "procedure": "Bandingkan penyebut kg sangrai vs jumlah kemasan × 0,2 kg serta verifikasi konversi setara green coffee (I_GC).", "pass_criteria": "Deviasi penyebut teridentifikasi (0% selisih tak tercatat).", "evidence": "Laporan rekonsiliasi penyebut intensitas."},
+    {"code": "V8", "name": "Verifikasi kalibrasi & alat ukur lapangan", "procedure": "Periksa sertifikat tera timbangan (OIML R76) dan meteran listrik/gas di roastery serta unit pascapanen.", "pass_criteria": "Semua alat ukur utama terkalibrasi aktif.", "evidence": "Salinan sertifikat tera/kalibrasi."},
+    {"code": "V9", "name": "Simulasi penarikan kembali (recall test)", "procedure": "Uji penelusuran mundur dan maju dari satu kode QR kemasan eceran ke seluruh lot kebun & batch sejenis.", "pass_criteria": "Waktu penelusuran lengkap ≤ 1 jam.", "evidence": "Berita acara latihan simulasi recall."},
+    {"code": "V10", "name": "Analisis ketidakpastian & sensitivitas", "procedure": "Jalankan simulasi Monte Carlo (GUM) untuk rentang ketidakpastian CFP serta uji sensitivitas alokasi kulit ceri.", "pass_criteria": "Interval kepercayaan 95% (target ±30%) terdokumentasi.", "evidence": "Laporan Fase 2 analisis ketidakpastian."},
+    {"code": "V11", "name": "Uji silang bukti primer mitra rantai", "procedure": "Cocokkan sampel acak data aktivitas yang diinput operator dengan struk LPG, tagihan kWh, dan nota pengiriman.", "pass_criteria": "100% sampel sesuai dokumen sumber & berlabel asal data.", "evidence": "Sampel bukti transaksi terlampir."},
+    {"code": "V12", "name": "Tinjauan sejawat & verifikasi eksternal", "procedure": "Serahkan paket Metodologi, Register FE, dan hasil V1–V11 ke peninjau independen sesuai ISO/TS 14071 / ISO 14064-3.", "pass_criteria": "Seluruh temuan kritis ditutup; pernyataan tinjauan terbit.", "evidence": "Laporan Critical Review / Sertifikat Verifikasi."},
+]
+
+_ROADMAP_PHASES: list[dict[str, Any]] = [
+    {
+        "phase": 1,
+        "name": "Fase 1 — Perapian Dasar & Penetapan Standar",
+        "status": "Berjalan",
+        "focus": "Penetapan CFP parsial, prinsip & hierarki data, register FE berversi, 36 item checklist, dan 12 rencana uji validasi.",
+        "gate": "Gerbang A — Kesiapan Klaim Tingkat 1",
+        "gate_criteria": "Seluruh item inti dokumentasi terpenuhi dan uji hitung ulang V1–V3 lulus.",
+    },
+    {
+        "phase": 2,
+        "name": "Fase 2 — Penguatan Data & Ketidakpastian",
+        "status": "Berikutnya",
+        "focus": "Penggantian 4 FE asumsi dengan data terukur/resmi, verifikasi dokumen ESDM/JCM, harmonisasi AR6, dan Monte Carlo.",
+        "gate": "Gerbang B — Data Siap",
+        "gate_criteria": "100% FE bersumber AR6, ketidakpastian ±30% terhitung, dan penandaan asal data aktif.",
+    },
+    {
+        "phase": 3,
+        "name": "Fase 3 — Ketertelusuran Lanjut & Geolokasi",
+        "status": "Direncanakan",
+        "focus": "Pengumpulan poligon plot EUDR, uji deforestasi 31 Des 2020, implementasi GS1/EPCIS, dan simulasi recall ≤1 jam.",
+        "gate": "Gerbang C — Rantai Siap",
+        "gate_criteria": "100% plot tergeolokasi, galat neraca massa ε ≤ 5%, dan uji recall V9 lulus.",
+    },
+    {
+        "phase": 4,
+        "name": "Fase 4 — Tinjauan Sejawat & Verifikasi Eksternal",
+        "status": "Direncanakan",
+        "focus": "Pelaksanaan tinjauan ahli independen (ISO/TS 14071) serta kesiapan audit lembaga terakreditasi (ISO 14064-3).",
+        "gate": "Pencapaian Klaim Tingkat 2–3",
+        "gate_criteria": "Laporan tinjauan sejawat (Tingkat 2) atau sertifikat verifikasi eksternal (Tingkat 3) terbit.",
+    },
+]
+
 
 def _read_secret(key: str) -> str | None:
     """Baca konfigurasi dari .streamlit/secrets.toml atau environment variable."""
@@ -894,8 +1273,128 @@ class AgroTraceService:
 
     def get_methodology(self) -> dict[str, Any]:
         st = self._ensure_state()
+        data = st["data"]
+        S = st["S"]
         fdf = st["fdf"]
         lo, hi = RENTANG_INTENSITAS
+
+        enriched_fe: list[dict[str, Any]] = []
+        for rec in fdf.to_dict("records"):
+            kode = str(rec.get("kode", "")).strip().upper()
+            status_str = str(rec.get("status", ""))
+            meta = _FE_METADATA.get(kode, {})
+            default_note = (
+                "Target penggantian Fase 2"
+                if ("asumsi" in status_str.lower() or "cek ulang" in status_str.lower())
+                else ""
+            )
+            enriched_fe.append(
+                {
+                    **rec,
+                    "scope": meta.get("scope", "Data aktivitas rantai pasok"),
+                    "gwp_version": meta.get("gwp_version", "Perlu konfirmasi"),
+                    "data_year": meta.get("data_year", "-"),
+                    "replacement_note": meta.get("replacement_note", default_note),
+                }
+            )
+
+        total_fe = len(enriched_fe)
+        sourced_fe = sum(1 for f in enriched_fe if str(f.get("status", "")).lower().startswith("bersumber"))
+        check_fe = sum(1 for f in enriched_fe if "cek ulang" in str(f.get("status", "")).lower())
+
+        total_batches = int(len(S))
+        pass_count = int((S["status"] == "Lulus").sum()) if total_batches else 0
+        review_count = total_batches - pass_count
+        pass_rate_pct = round(pass_count / total_batches * 100.0, 1) if total_batches else 0.0
+        complete_chain = sum(
+            1
+            for d in data
+            if d.get("panen") and d.get("green") and d.get("roasting") and d.get("tujuan_distribusi") and d.get("jumlah_kemasan")
+        )
+        chain_pct = round(complete_chain / total_batches * 100.0, 1) if total_batches else 0.0
+        unique_farms = len({h.get("farm_id") for d in data for h in d.get("panen", []) if h.get("farm_id")})
+
+        quality_indicators = [
+            {
+                "id": "QI-1",
+                "name": "Faktor emisi bersumber",
+                "formula": "FE berstatus Bersumber / Total FE",
+                "target": "100% untuk tingkat klaim 1+",
+                "current_value": f"{sourced_fe} dari {total_fe} ({check_fe} cek ulang)",
+                "status": "Terpenuhi" if (sourced_fe == total_fe and check_fe == 0) else "Fase 2",
+            },
+            {
+                "id": "QI-2",
+                "name": "Batch lulus audit data",
+                "formula": "Batch lulus R1–R8 / Total batch × 100%",
+                "target": "≥95%",
+                "current_value": f"{pass_rate_pct:.1f}% ({review_count} dari {total_batches} perlu ditinjau)",
+                "status": "Terpenuhi" if pass_rate_pct >= 95.0 else "Perlu Tinjauan",
+            },
+            {
+                "id": "QI-3",
+                "name": "Cakupan rantai lengkap",
+                "formula": "Batch lengkap 6 tahap / Total batch × 100%",
+                "target": "≥98%",
+                "current_value": f"{chain_pct:.1f}% batch memuat 6 tahap rantai pasok",
+                "status": "Terpenuhi" if chain_pct >= 98.0 else "Perlu Tinjauan",
+            },
+            {
+                "id": "QI-4",
+                "name": "Neraca massa (ε)",
+                "formula": "ε = |Σm_out − k·Σm_in| / (k·Σm_in)",
+                "target": "≤5%",
+                "current_value": "Terpantau pada aturan audit R1–R4 (evaluasi ε per tahap)",
+                "status": "Sebagian",
+            },
+            {
+                "id": "QI-5",
+                "name": "Kelengkapan geolokasi plot",
+                "formula": "Kebun dengan poligon plot / Total kebun × 100%",
+                "target": "100%",
+                "current_value": f"Tingkat desa ({unique_farms} kebun)",
+                "status": "Fase 3",
+            },
+            {
+                "id": "QI-6",
+                "name": "Selisih hitung ulang independen",
+                "formula": "|CFP_sistem − CFP_independen| / CFP_independen × 100%",
+                "target": "≤0,1%",
+                "current_value": "Belum diuji",
+                "status": "Belum Diuji",
+            },
+            {
+                "id": "QI-7",
+                "name": "Ketidakpastian relatif CFP",
+                "formula": "Simulasi Monte Carlo 95% CI (GUM)",
+                "target": "Target ±30%",
+                "current_value": "Belum dihitung (Fase 2)",
+                "status": "Fase 2",
+            },
+            {
+                "id": "QI-8",
+                "name": "Waktu penelusuran (recall)",
+                "formula": "Durasi telusur QR → hulu & distribusi akhir",
+                "target": "≤1 jam",
+                "current_value": "Belum diuji",
+                "status": "Belum Diuji",
+            },
+            {
+                "id": "QI-9",
+                "name": "Konsistensi unit fungsional",
+                "formula": "Deviasi penyebut kemasan 200 g vs kg sangrai",
+                "target": "0%",
+                "current_value": "Evaluasi selisih 1–5% pada penyebut intensitas",
+                "status": "Sebagian",
+            },
+        ]
+
+        checklist_statuses = ("Terpenuhi", "Sebagian", "Belum", "Belum diketahui")
+        checklist_summary = {
+            key: sum(1 for item in _COMPLIANCE_ITEMS if item["status"] == key)
+            for key in checklist_statuses
+        }
+
         return sanitize(
             {
                 "system_boundary": {
@@ -934,11 +1433,24 @@ class AgroTraceService:
                     "Faktor emisi rujukan nasional dan regional ditinjau secara berkala untuk menjaga akurasi perhitungan.",
                     "Laporan ini menyediakan transparansi dan ketertelusuran rantai pasok internal sebagai dasar evaluasi pengurangan emisi.",
                 ],
-                "emission_factors": fdf.to_dict("records"),
+                "emission_factors": enriched_fe,
                 "downloads": {
                     "emisi_per_batch": "/api/download/emisi_per_batch.csv",
                     "faktor_emisi": "/api/download/faktor_emisi.csv",
                 },
+                "standard_meta": _STANDARD_META,
+                "claim_levels": _CLAIM_LEVELS,
+                "standards_map": _STANDARDS_MAP,
+                "quality_indicators": quality_indicators,
+                "compliance_checklist": {
+                    "baseline_date": "30 November 2026",
+                    "total_items": len(_COMPLIANCE_ITEMS),
+                    "core_items_count": sum(1 for item in _COMPLIANCE_ITEMS if item["is_core"]),
+                    "summary": checklist_summary,
+                    "items": _COMPLIANCE_ITEMS,
+                },
+                "validation_plan": _VALIDATION_PLAN,
+                "roadmap_phases": _ROADMAP_PHASES,
             }
         )
 
