@@ -226,14 +226,19 @@ def main() -> None:
             for fe_key in ["kode", "nama", "satuan", "nilai", "sumber", "status", "scope", "gwp_version", "data_year", "replacement_note"]:
                 assert fe_key in fe, f"Missing enriched FE key {fe_key} on {fe.get('kode')}"
         sm = meth["standard_meta"]
-        assert sm["version"] == "v1.0" and len(sm["principles"]) == 5 and len(sm["data_hierarchy"]) == 5 and len(sm["origin_labels"]) == 4
+        assert sm["version"] == "v1.1" and len(sm["principles"]) == 5 and len(sm["data_hierarchy"]) == 5 and len(sm["origin_labels"]) == 4
         cl = meth["claim_levels"]
         assert cl["current_level"] == 0 and cl["target_level"] == 2 and len(cl["levels"]) == 4
         assert len(meth["standards_map"]) >= 16
+        assert len(meth["verified_references"]) == 7
         assert len(meth["quality_indicators"]) == 9
         cc = meth["compliance_checklist"]
         assert cc["total_items"] == 36 and len(cc["items"]) == 36 and sum(cc["summary"].values()) == 36
         assert len(meth["validation_plan"]) == 12
+        assert all("execution_status" in t for t in meth["validation_plan"])
+        vr = meth["validation_results"]
+        assert len(vr["tests_summary"]) == 5
+        assert vr["monte_carlo_v7"]["iterations"] == 1000 and len(vr["monte_carlo_v7"]["uncertainty_drivers"]) == 8
         assert len(meth["roadmap_phases"]) == 4
 
         # Company blocked from input/delete -> 403

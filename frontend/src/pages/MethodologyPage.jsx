@@ -22,6 +22,7 @@ import { DOWNLOAD_URLS } from "../api/client";
 import GlassCard from "../components/ui/GlassCard";
 import { PageSkeleton } from "../components/ui/Skeleton";
 import { FactorStatusBadge } from "../components/ui/StatusBadge";
+import { fm } from "../utils/format";
 
 const SUB_TABS = [
   { id: "standards", label: "Standar & Ketetapan", icon: Award },
@@ -70,6 +71,15 @@ const TONE_BADGE_MAP = {
   Berjalan: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   Berikutnya: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   Direncanakan: "border-stone-700 bg-stone-800/70 text-stone-300",
+  Terverifikasi: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  "Terverifikasi (sebagian)": "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  "Perlu cek ulang": "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  Lulus: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  "Lulus (lokal)": "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  "Lulus (baseline)": "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  "Selesai (baseline)": "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  "Terverifikasi (dengan catatan batas)": "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  Terjadwal: "border-stone-700 bg-stone-800/70 text-stone-300",
 };
 
 function PillBadge({ label, className = "" }) {
@@ -333,6 +343,50 @@ function StandardsAndRulesTab({ data }) {
                     <PillBadge label={s.status} />
                   </td>
                   <td className="py-3 text-stone-300 leading-relaxed">{s.role}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </GlassCard>
+
+      {/* REFERENSI STANDAR & BENCHMARK TERVERIFIKASI */}
+      <GlassCard>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-stone-100">
+              Referensi Standar &amp; Benchmark Terverifikasi ({(data.verified_references || []).length})
+            </h2>
+            <p className="text-xs text-stone-400">
+              Ringkasan hasil verifikasi acuan GWP, standar mutu cupping, edisi EPCIS/CBV, dan
+              benchmark literatur.
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-stone-800 text-[11px] uppercase text-stone-400">
+              <tr>
+                <th className="py-2.5 pr-3">Item</th>
+                <th className="py-2.5 pr-3">Hasil Terverifikasi</th>
+                <th className="py-2.5 pr-3">Sumber / Tindak Lanjut</th>
+                <th className="py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-800/70">
+              {(data.verified_references || []).map((ref) => (
+                <tr key={ref.item} className="hover:bg-stone-900/40 align-top">
+                  <td className="py-3 pr-3 font-semibold text-stone-100 whitespace-nowrap">
+                    {ref.item}
+                  </td>
+                  <td className="py-3 pr-3 font-medium text-amber-200 leading-relaxed">
+                    {ref.result}
+                  </td>
+                  <td className="py-3 pr-3 text-stone-400 leading-relaxed">{ref.source}</td>
+                  <td className="py-3 whitespace-nowrap">
+                    <PillBadge label={ref.status} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -715,10 +769,45 @@ function ChecklistAndQualityTab({ data }) {
   );
 }
 
+function driverTagStyle(tag = "") {
+  const s = tag.toLowerCase();
+  if (s.includes("bersumber")) {
+    return {
+      pill: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+      bar: "bg-gradient-to-r from-emerald-500 to-emerald-400",
+    };
+  }
+  if (s.includes("asumsi")) {
+    return {
+      pill: "border-terracotta-500/40 bg-terracotta-500/15 text-red-300",
+      bar: "bg-gradient-to-r from-amber-500 to-terracotta-500",
+    };
+  }
+  if (s.includes("cek ulang")) {
+    return {
+      pill: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+      bar: "bg-gradient-to-r from-amber-500 to-amber-300",
+    };
+  }
+  return {
+    pill: "border-sky-500/35 bg-sky-500/15 text-sky-300",
+    bar: "bg-gradient-to-r from-sky-500 to-sky-400",
+  };
+}
+
 function ValidationAndRoadmapTab({ data }) {
   const phases = data.roadmap_phases || [];
   const tests = data.validation_plan || [];
   const originLabels = data.standard_meta?.origin_labels || [];
+  const vr = data.validation_results || {};
+  const testsSummary = vr.tests_summary || [];
+  const mc = vr.monte_carlo_v7 || {};
+  const mcMetrics = mc.metrics || {};
+  const pkg = mcMetrics.per_package_g || {};
+  const roast = mcMetrics.per_kg_roast || {};
+  const totalKg = mcMetrics.total_kg || {};
+  const drivers = mc.uncertainty_drivers || [];
+  const maxDriverShare = Math.max(...drivers.map((d) => Number(d.share_pct || 0)), 30);
 
   return (
     <div className="space-y-6">
@@ -767,6 +856,156 @@ function ValidationAndRoadmapTab({ data }) {
         </div>
       </GlassCard>
 
+      {/* RINGKASAN HASIL UJI VALIDASI LOKAL */}
+      {testsSummary.length > 0 && (
+        <GlassCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+              <h2 className="text-base font-bold text-stone-100">
+                Ringkasan Hasil Uji Validasi Lokal (V2, V3, V4, V7, V8)
+              </h2>
+            </div>
+            {vr.executed_at && (
+              <span className="font-mono text-xs text-stone-400">
+                Dieksekusi: {vr.executed_at}
+              </span>
+            )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {testsSummary.map((item) => (
+              <div
+                key={item.code}
+                className="rounded-xl border border-stone-800 bg-stone-950/65 p-3.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-bold text-amber-300">{item.code}</span>
+                  <PillBadge label={item.status} />
+                </div>
+                <div className="text-xs font-bold text-stone-100">{item.name}</div>
+                <p className="text-xs leading-relaxed text-stone-300">{item.summary}</p>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+      )}
+
+      {/* HASIL MONTE CARLO V7 */}
+      {drivers.length > 0 && (
+        <GlassCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4.5 w-4.5 text-amber-400" />
+              <h2 className="text-base font-bold text-stone-100">
+                Hasil Monte Carlo V7 (Baseline {fm(mc.iterations, 0)} Iterasi, Aktivitas ±
+                {fm(mc.activity_uncertainty_pct, 0)}%)
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-stone-400">
+              {mc.batches_evaluated || 227} batch valid · {fm(mc.runtime_sec, 1)} detik
+            </span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-300">
+                Per Kemasan 200 g
+              </div>
+              <div className="mt-1 font-metric text-xl font-bold text-stone-50">
+                Median {fm(pkg.median, 1)} g CO₂e
+              </div>
+              <div className="mt-1 text-xs text-emerald-200/90">
+                CI 95%: {fm(pkg.ci95?.[0], 1)}–{fm(pkg.ci95?.[1], 1)} g
+              </div>
+              <div className="mt-0.5 text-[11px] text-stone-400">
+                Dasar: {fm(pkg.baseline, 1)} g · P5–P95: {fm(pkg.p5_p95?.[0], 1)}–
+                {fm(pkg.p5_p95?.[1], 1)} g
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-3.5">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-amber-300">
+                Per kg Sangrai
+              </div>
+              <div className="mt-1 font-metric text-xl font-bold text-stone-50">
+                Median {fm(roast.median, 3)} kg CO₂e/kg
+              </div>
+              <div className="mt-1 text-xs text-amber-200/90">
+                CI 95%: {fm(roast.ci95?.[0], 3)}–{fm(roast.ci95?.[1], 3)} kg
+              </div>
+              <div className="mt-0.5 text-[11px] text-stone-400">
+                Dasar: {fm(roast.baseline, 3)} kg · P5–P95: {fm(roast.p5_p95?.[0], 3)}–
+                {fm(roast.p5_p95?.[1], 3)} kg
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-stone-800 bg-stone-950/65 p-3.5">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
+                Ketidakpastian Relatif
+              </div>
+              <div className="mt-1 font-metric text-xl font-bold text-amber-300">
+                ±{fm(mc.u_rel_pct, 2)}%
+              </div>
+              <div className="mt-1 text-xs text-stone-200">
+                CV {fm(mc.cv_pct, 1)}% (target ambang ±30%)
+              </div>
+              <div className="mt-0.5 text-[11px] text-stone-400">
+                Total agregat: {fm(totalKg.median, 0)} kg (dasar {fm(totalKg.baseline, 0)} kg)
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-stone-800 bg-stone-950/60 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-200">
+                Pemicu Ketidakpastian Utama (Spearman² Dinormalkan)
+              </h3>
+              <span className="text-[11px] text-stone-400">8 kontributor dominan</span>
+            </div>
+
+            <div className="space-y-2.5">
+              {drivers.map((d) => {
+                const style = driverTagStyle(d.tag);
+                const widthPct = Math.max(2.5, (Number(d.share_pct || 0) / maxDriverShare) * 100);
+                return (
+                  <div key={d.name} className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-stone-100">{d.name}</span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style.pill}`}
+                        >
+                          {d.tag}
+                        </span>
+                      </div>
+                      <span className="font-metric font-bold text-stone-200">
+                        {fm(d.share_pct, 1)}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-stone-900">
+                      <div
+                        style={{ width: `${Math.min(100, widthPct)}%` }}
+                        className={`h-full rounded-full ${style.bar}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {(vr.scope_note || vr.benchmark_boundary_note) && (
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs leading-relaxed text-stone-300 space-y-1">
+              {vr.scope_note && <p>{vr.scope_note}</p>}
+              {vr.benchmark_boundary_note && (
+                <p className="text-stone-400">{vr.benchmark_boundary_note}</p>
+              )}
+            </div>
+          )}
+        </GlassCard>
+      )}
+
       {/* 12 RENCANA VALIDASI V1-V12 */}
       <GlassCard>
         <div className="mb-3 flex items-center gap-2">
@@ -782,6 +1021,7 @@ function ValidationAndRoadmapTab({ data }) {
               <tr>
                 <th className="py-2.5 pr-3">Kode</th>
                 <th className="py-2.5 pr-3">Nama Uji</th>
+                <th className="py-2.5 pr-3">Status Eksekusi</th>
                 <th className="py-2.5 pr-3">Prosedur Singkat</th>
                 <th className="py-2.5 pr-3">Kriteria Lulus</th>
                 <th className="py-2.5">Bukti</th>
@@ -794,6 +1034,9 @@ function ValidationAndRoadmapTab({ data }) {
                     {t.code}
                   </td>
                   <td className="py-3 pr-3 font-semibold text-stone-100 min-w-[160px]">{t.name}</td>
+                  <td className="py-3 pr-3 whitespace-nowrap">
+                    <PillBadge label={t.execution_status || "Terjadwal"} />
+                  </td>
                   <td className="py-3 pr-3 text-stone-300 leading-relaxed">{t.procedure}</td>
                   <td className="py-3 pr-3 text-emerald-300 leading-relaxed">{t.pass_criteria}</td>
                   <td className="py-3 text-stone-400 leading-relaxed">{t.evidence}</td>
@@ -880,7 +1123,7 @@ export default function MethodologyPage({ data, loading, error }) {
               {meta.cfp_classification || "CFP Parsial · Cradle-to-Customer"}
             </span>
             <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-0.5 font-mono text-xs font-medium text-amber-200">
-              Versi {meta.version || "v1.0"} · {meta.effective_date || "30 November 2026"}
+              Versi {meta.version || "v1.1"} · {meta.effective_date || "1 Desember 2026"}
             </span>
             <span className="rounded-full border border-stone-700 bg-stone-900/90 px-3 py-0.5 text-xs text-stone-200">
               Tingkat {claim.current_level} — {currentLevelObj?.name || "Indikatif"} → Target Tingkat{" "}

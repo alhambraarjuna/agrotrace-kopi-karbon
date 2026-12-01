@@ -112,17 +112,17 @@ _FE_METADATA: dict[str, dict[str, str]] = {
 }
 
 _STANDARD_META: dict[str, Any] = {
-    "version": "v1.0",
-    "effective_date": "30 November 2026",
+    "version": "v1.1",
+    "effective_date": "1 Desember 2026",
     "cfp_classification": "CFP Parsial (Cradle-to-Customer)",
     "functional_unit": "1 kemasan 200 g kopi sangrai biji utuh medium roast",
     "additional_units": [
         "1 kg kopi sangrai",
         "1 kg setara green coffee (I_GC = I_sangrai × y_sangrai)",
     ],
-    "gwp_reference": "IPCC AR6 (100 tahun; N₂O = 273)",
+    "gwp_reference": "IPCC AR6 GWP100 (N₂O = 273; CH₄ non-fosil/biogenik = 27,0; CH₄ fosil = 29,8)",
     "cutoff_rule": (
-        "Item <1% dari massa, energi, atau emisi boleh dikecualikan dengan total pengecualian maksimal 5% (usulan tim)."
+        "Item <1% dari massa, energi, atau emisi boleh dikecualikan dengan total pengecualian maksimal 5% (rentang usulan)."
     ),
     "allocation_rule": (
         "Alokasi massa untuk pembagian emisi hulu lot green bean ke batch roasting; "
@@ -151,11 +151,11 @@ _STANDARD_META: dict[str, Any] = {
         {
             "name": "Akurasi",
             "meaning": "Mengurangi bias dan ketidakpastian sejauh memungkinkan melalui data terukur dan audit otomatis.",
-            "application": "Audit data otomatis R1–R8 di setiap batch dan agenda penghapusan faktor emisi asumsi di Fase 2.",
+            "application": "Audit data otomatis R1–R8 di setiap batch dan agenda penghapusan faktor emisi berstatus Asumsi di Fase 2.",
         },
         {
             "name": "Transparansi",
-            "meaning": "Menyajikan sumber faktor emisi, asumsi, asal data, dan keterbatasan secara terbuka bagi peninjau.",
+            "meaning": "Menyajikan sumber faktor emisi, estimasi internal, asal data, dan keterbatasan secara terbuka bagi peninjau.",
             "application": "Register faktor emisi berversi dan Pernyataan Kesesuaian ISO 14067 / ISO 22005 terbuka di halaman Metodologi.",
         },
     ],
@@ -182,8 +182,8 @@ _STANDARD_META: dict[str, Any] = {
         },
         {
             "tier": 5,
-            "title": "Asumsi tim sementara bertenggat",
-            "description": "Estimasi awal tim (pupuk hulu, truk, film, kardus) yang ditandai wajib diganti pada Fase 2.",
+            "title": "Estimasi internal sementara bertenggat",
+            "description": "Nilai berstatus Asumsi sementara (pupuk hulu, truk, film, kardus) yang ditandai wajib diganti pada Fase 2.",
         },
     ],
     "origin_labels": [
@@ -200,7 +200,7 @@ _STANDARD_META: dict[str, Any] = {
         {
             "label": "Estimasi",
             "meaning": "Diturunkan dari konversi teknis, parameter rata-rata, atau faktor emisi sekunder resmi.",
-            "claim_eligibility": "Memenuhi syarat Tingkat 1–2 bila asumsi dan referensi didokumentasikan.",
+            "claim_eligibility": "Memenuhi syarat Tingkat 1–2 bila estimasi dan referensi didokumentasikan.",
         },
         {
             "label": "Simulasi",
@@ -226,7 +226,7 @@ _CLAIM_LEVELS: dict[str, Any] = {
             "name": "Terperiksa internal",
             "badge": "Gerbang A",
             "requirement": "Seluruh item inti checklist terpenuhi dan hitung ulang independen (V1–V3) lulus.",
-            "allowed_claim": "Estimasi terperiksa tim",
+            "allowed_claim": "Estimasi terperiksa internal",
         },
         {
             "level": 2,
@@ -280,7 +280,7 @@ _STANDARDS_MAP: list[dict[str, str]] = [
         "code": "IPCC AR6 GWP 100 tahun",
         "layer": "Karbon",
         "status": "Pendukung",
-        "role": "Sudah dipakai untuk faktor konversi N₂O = 273; menjadi acuan harmonisasi seluruh FE pembakaran pada Fase 2.",
+        "role": "Nilai GWP100 terverifikasi: CH₄ biogenik/non-fosil = 27,0 dan CH₄ fosil = 29,8 (GHG Protocol Agu 2024; Tabel 7.15 AR6), serta N₂O = 273 (menunggu cek silang akhir ke IPCC AR6 WG1 Bab 7).",
     },
     {
         "code": "ISO 22005:2007",
@@ -295,10 +295,10 @@ _STANDARDS_MAP: list[dict[str, str]] = [
         "role": "Acuan struktur identifier unik (GTIN, GLN, nomor batch/lot) untuk kesiapan integrasi rantai pasok global.",
     },
     {
-        "code": "GS1 EPCIS 2.0 & CBV",
+        "code": "GS1 EPCIS & CBV 2.0",
         "layer": "Ketertelusuran",
         "status": "Pendukung",
-        "role": "Arah standar interoperabilitas pertukaran event ketertelusuran (panen, transformasi, pengemasan, kirim).",
+        "role": "EPCIS & CBV 2.0 (versi 2.0.1; CBV 2.0 = ISO/IEC 19988:2024; EPCIS 2.1 rencana akhir 2026) sebagai arah interoperabilitas pertukaran event ketertelusuran.",
     },
     {
         "code": "EUDR — Regulation (EU) 2023/1115",
@@ -334,7 +334,7 @@ _STANDARDS_MAP: list[dict[str, str]] = [
         "code": "JCGM 100:2008 (GUM)",
         "layer": "Pengukuran",
         "status": "Pendukung",
-        "role": "Kerangka evaluasi dan perambatan ketidakpastian pengukuran data aktivitas menuju analisis Monte Carlo Fase 2.",
+        "role": "Kerangka evaluasi dan perambatan ketidakpastian pengukuran data aktivitas yang dipakai pada uji Monte Carlo V7.",
     },
     {
         "code": "OIML R76 & Metrologi Legal RI",
@@ -343,65 +343,65 @@ _STANDARDS_MAP: list[dict[str, str]] = [
         "role": "Persyaratan kalibrasi dan tera timbangan non-otomatis untuk bobot ceri, green bean, roasting, dan kemasan 200 g.",
     },
     {
-        "code": "Protokol Cupping SCA",
+        "code": "Standar Cupping SCA (Seri CVA 2024)",
         "layer": "Mutu",
         "status": "Pendukung",
-        "role": "Standar evaluasi skor mutu sensorik green bean Arabika Gayo (di luar perhitungan karbon, terintegrasi pada paspor lot).",
+        "role": "Seri CVA 2024 (SCA-102, SCA-103-2024 Descriptive, SCA-104) menggantikan protokol cupping 2004 untuk evaluasi mutu sensorik green bean (di luar karbon).",
     },
 ]
 
 _COMPLIANCE_ITEMS: list[dict[str, Any]] = [
     {"no": 1, "category": "Karbon", "title": "Tujuan, pembaca & tingkat klaim dinyatakan jelas", "is_core": True, "status": "Sebagian", "note": "Tingkat klaim 0–3 terdokumentasi; sasaran pembaca komersial eksternal ditetapkan pada fase lanjutan."},
-    {"no": 2, "category": "Karbon", "title": "Unit fungsional & penyebut intensitas konsisten", "is_core": True, "status": "Sebagian", "note": "Kemasan 200 g dan kg sangrai aktif; evaluasi selisih 1–5% penyebut dijadwalkan pada V7."},
+    {"no": 2, "category": "Karbon", "title": "Unit fungsional & penyebut intensitas konsisten", "is_core": True, "status": "Sebagian", "note": "Kemasan 200 g dan kg sangrai aktif; konversi setara green coffee I_GC dipakai pada benchmark V8."},
     {"no": 3, "category": "Karbon", "title": "Batas sistem & daftar pos termasuk/dikecualikan jelas", "is_core": True, "status": "Terpenuhi", "note": "Ruang lingkup cradle-to-customer 6 tahap serta pos dikecualikan terbuka di API & UI."},
-    {"no": 4, "category": "Karbon", "title": "Kriteria cut-off (<1% item, maks 5% total) dinyatakan", "is_core": False, "status": "Terpenuhi", "note": "Ditetapkan dan ditampilkan resmi pada halaman Metodologi v1.0."},
+    {"no": 4, "category": "Karbon", "title": "Kriteria cut-off (<1% item, maks 5% total) dinyatakan", "is_core": False, "status": "Terpenuhi", "note": "Ditetapkan dan ditampilkan resmi pada halaman Metodologi v1.1."},
     {"no": 5, "category": "Karbon", "title": "Emisi perubahan penggunaan lahan (LUC) dilaporkan", "is_core": False, "status": "Belum", "note": "Saat ini dikecualikan; membutuhkan data historis tutupan lahan plot untuk pelaporan terpisah."},
     {"no": 6, "category": "Karbon", "title": "Karbon biogenik & penyerapan dilaporkan terpisah", "is_core": False, "status": "Sebagian", "note": "Kebijakan pemisahan sudah dicatat pada batas sistem; kuantifikasi serapan pohon naungan belum dihitung."},
     {"no": 7, "category": "Karbon", "title": "Alokasi massa didokumentasikan sesuai hierarki ISO", "is_core": True, "status": "Sebagian", "note": "Alokasi hulu lot green bean berjalan; uji sensitivitas nilai ekonomi kulit ceri disiapkan di Fase 2."},
-    {"no": 8, "category": "Karbon", "title": "Satu versi GWP dinyatakan & konsisten di seluruh FE", "is_core": True, "status": "Sebagian", "note": "IPCC AR6 (N₂O = 273) aktif pada N_LAPANGAN; FE pembakaran (IPCC 2006) menunggu harmonisasi Fase 2."},
+    {"no": 8, "category": "Karbon", "title": "Satu versi GWP dinyatakan & konsisten di seluruh FE", "is_core": True, "status": "Sebagian", "note": "IPCC AR6 GWP100 (N₂O = 273; CH₄ biogenik 27,0 / fosil 29,8) ditetapkan; cek akhir dokumen WG1 Bab 7 & harmonisasi FE pembakaran berlanjut di Fase 2."},
     {"no": 9, "category": "Karbon", "title": "Rumus dasar & contoh hitung transparan", "is_core": False, "status": "Terpenuhi", "note": "Rumus aktivitas × FE, contoh LPG, alokasi hulu, I_GC, N₂O Tier 1, dan ε terdokumentasi."},
     {"no": 10, "category": "Karbon", "title": "Register faktor emisi memuat sumber, tahun & status", "is_core": False, "status": "Terpenuhi", "note": "Seluruh 8 FE terregister lengkap dengan lingkup, versi GWP, tahun data, dan status."},
-    {"no": 11, "category": "Karbon", "title": "FE berstatus Asumsi diganti dengan sumber terukur/resmi", "is_core": True, "status": "Belum", "note": "4 FE (N_PRODUKSI, TRUK, FILM, KARDUS) masih Asumsi dan LISTRIK perlu cek ulang di Fase 2."},
+    {"no": 11, "category": "Karbon", "title": "FE berstatus Asumsi diganti dengan sumber terukur/resmi", "is_core": True, "status": "Belum", "note": "4 FE (N_PRODUKSI, TRUK, FILM, KARDUS) masih berstatus Asumsi dan LISTRIK perlu cek ulang rilis terbaru ESDM di Fase 2."},
     {"no": 12, "category": "Karbon", "title": "Lingkup FE konsisten (pembakaran vs siklus hidup/WTT)", "is_core": False, "status": "Belum", "note": "Harmonisasi well-to-wheel / cradle-to-gate di seluruh FE dijadwalkan pada pembaruan Fase 2."},
     {"no": 13, "category": "Karbon", "title": "Sumber emisi kebun lengkap atau pengecualian tertulis", "is_core": False, "status": "Belum diketahui", "note": "Memerlukan verifikasi inventarisasi aktivitas kebun (pestisida, herbisida, pengapuran) di lapangan."},
     {"no": 14, "category": "Karbon", "title": "Data aktivitas primer disertai bukti terverifikasi", "is_core": True, "status": "Belum diketahui", "note": "Perlu lampiran bukti timbang, struk energi, dan surat jalan pada pencatatan mitra."},
-    {"no": 15, "category": "Karbon", "title": "Analisis ketidakpastian kuantitatif CFP dilakukan", "is_core": True, "status": "Belum", "note": "Simulasi ketidakpastian Monte Carlo ditargetkan pada Fase 2 untuk klaim Tingkat 2."},
-    {"no": 16, "category": "Karbon", "title": "Analisis sensitivitas kontributor utama terdokumentasi", "is_core": False, "status": "Sebagian", "note": "Simulasi What-If interaktif sudah tersedia; sensitivitas skenario alokasi & FE dituntaskan di Fase 2."},
-    {"no": 17, "category": "Karbon", "title": "Benchmark terhadap literatur kopi pasca-harmonisasi", "is_core": False, "status": "Belum", "note": "Akan dilakukan setelah seluruh FE Asumsi diganti dan konversi setara green coffee I_GC distandarkan."},
-    {"no": 18, "category": "Karbon", "title": "Keterbatasan metodologi dinyatakan secara eksplisit", "is_core": False, "status": "Terpenuhi", "note": "Daftar keterbatasan batas sistem dan peninjauan berkala tampil langsung pada halaman Metodologi."},
+    {"no": 15, "category": "Karbon", "title": "Analisis ketidakpastian kuantitatif CFP dilakukan", "is_core": True, "status": "Sebagian", "note": "Simulasi Monte Carlo V7 baseline (1.000 iterasi, ±5% aktivitas) selesai dijalankan secara lokal (U_rel ±8,35%; CV 4,4%); finalisasi menunggu penggantian 4 FE berstatus Asumsi di Fase 2."},
+    {"no": 16, "category": "Karbon", "title": "Analisis sensitivitas kontributor utama terdokumentasi", "is_core": False, "status": "Sebagian", "note": "Skenario What-If (V3) dan peringkat pemicu ketidakpastian Spearman² (V7) sudah dijalankan lokal; sensitivitas alokasi kulit ceri dituntaskan di Fase 2."},
+    {"no": 17, "category": "Karbon", "title": "Benchmark terhadap literatur kopi pasca-harmonisasi", "is_core": False, "status": "Sebagian", "note": "Uji V8 pada I_GC baseline selesai dibandingkan dengan Cirad (median 3,6; rentang 0,15–14,5) dan Cornelius dkk. 2024 (2,18 ± 2,04) dengan catatan batas sistem LUC/biogenik."},
+    {"no": 18, "category": "Karbon", "title": "Keterbatasan metodologi dinyatakan secara eksplisit", "is_core": False, "status": "Terpenuhi", "note": "Daftar keterbatasan batas sistem dan catatan ruang lingkup benchmark V8 tampil terbuka di Metodologi."},
     {"no": 19, "category": "Karbon", "title": "Asal data dilabeli per catatan (Terukur/Mitra/Estimasi/Simulasi)", "is_core": True, "status": "Belum diketahui", "note": "Klasifikasi label ditetapkan; penerapan penandaan per-record pada skema input disiapkan berikutnya."},
     {"no": 20, "category": "Ketertelusuran", "title": "ID lot & batch unik saling terhubung antar tahap", "is_core": True, "status": "Terpenuhi", "note": "Setiap FG batch terhubung unik ke batch roasting, lot green bean, dan catatan panen kebun."},
     {"no": 21, "category": "Ketertelusuran", "title": "Relasi kebun–lot–batch–pelanggan tertelusur penuh", "is_core": True, "status": "Sebagian", "note": "Grafik aliran massa dan rincian paspor terhubung; cakupan hingga penerima akhir B2B terus diperkuat."},
-    {"no": 22, "category": "Ketertelusuran", "title": "Neraca massa per tahap diverifikasi otomatis", "is_core": True, "status": "Sebagian", "note": "Aturan audit massa R1–R4 berjalan; ambang formal ε ≤ 5% difinalkan di Gerbang B–C."},
+    {"no": 22, "category": "Ketertelusuran", "title": "Neraca massa per tahap diverifikasi otomatis", "is_core": True, "status": "Sebagian", "note": "Uji lokal V4 baseline lulus ε ≤ 5% pada ceri → green → roasting; selisih kemasan vs sangrai terpantau sebagai indikator informatif."},
     {"no": 23, "category": "Ketertelusuran", "title": "Prinsip satu langkah mundur & satu langkah maju tercatat", "is_core": False, "status": "Sebagian", "note": "Identitas pemasok hulu & tujuan distribusi tercatat; nomor kontak/dokumen serah-terima disempurnakan."},
     {"no": 24, "category": "Ketertelusuran", "title": "Geolokasi tingkat plot (titik/poligon kebun EUDR)", "is_core": False, "status": "Belum", "note": "Saat ini tersedia 36 koordinat tingkat desa; pemetaan poligon batas plot dijadwalkan di Fase 3."},
     {"no": 25, "category": "Ketertelusuran", "title": "Uji bebas deforestasi batas tanggal 31 Des 2020", "is_core": False, "status": "Belum", "note": "Bergantung pada kelengkapan poligon plot Fase 3 sebelum verifikasi spasial dilakukan."},
-    {"no": 26, "category": "Ketertelusuran", "title": "Event rantai pasok & dukungan ekspor GS1 EPCIS 2.0", "is_core": False, "status": "Belum diketahui", "note": "Struktur event internal sudah ada; pemetaan ekspor XML/JSON-LD EPCIS dievaluasi di Fase 3."},
+    {"no": 26, "category": "Ketertelusuran", "title": "Event rantai pasok & dukungan ekspor GS1 EPCIS 2.0", "is_core": False, "status": "Belum diketahui", "note": "Edisi target terverifikasi: EPCIS & CBV 2.0 (v2.0.1; ISO/IEC 19988:2024); pemetaan ekspor dievaluasi di Fase 3."},
     {"no": 27, "category": "Ketertelusuran", "title": "Penggunaan identifier standar GS1 (GTIN, GLN, Batch/Lot)", "is_core": False, "status": "Belum", "note": "Saat ini memakai penomoran internal FG-GYO / RPT / GRN; pemetaan kode GS1 direncanakan di Fase 3."},
     {"no": 28, "category": "Ketertelusuran", "title": "Jejak audit perubahan data historis (audit trail)", "is_core": False, "status": "Belum diketahui", "note": "Metadata created_by & created_at tercatat saat input; log revisi/penghapusan penuh disiapkan."},
     {"no": 29, "category": "Ketertelusuran", "title": "Aturan audit kualitas data otomatis (R1–R8) aktif", "is_core": False, "status": "Terpenuhi", "note": "Delapan aturan audit berjalan otomatis setiap pemuatan data dan penambahan batch baru."},
-    {"no": 30, "category": "Ketertelusuran", "title": "Uji simulasi penarikan kembali (recall) terdokumentasi", "is_core": False, "status": "Belum", "note": "Target waktu penelusuran ≤1 jam (uji V9) dijadwalkan pada Fase 3."},
-    {"no": 31, "category": "Verifikasi & Tata Kelola", "title": "Hitung ulang independen di luar sistem utama", "is_core": True, "status": "Belum", "note": "Rencana uji V1–V3 oleh evaluator eksternal menggunakan spreadsheet/skrip terpisah belum dijalankan."},
-    {"no": 32, "category": "Verifikasi & Tata Kelola", "title": "Pengujian perangkat lunak /api/simulate & hitung ulang", "is_core": False, "status": "Terpenuhi", "note": "Terverifikasi otomatis lewat test_backend.py termasuk uji paritas agrotrace_lib dan RBAC."},
+    {"no": 30, "category": "Ketertelusuran", "title": "Uji simulasi penarikan kembali (recall) terdokumentasi", "is_core": False, "status": "Belum", "note": "Target waktu penelusuran ≤1 jam dijadwalkan pada Fase 3."},
+    {"no": 31, "category": "Verifikasi & Tata Kelola", "title": "Hitung ulang independen di luar sistem utama", "is_core": True, "status": "Belum", "note": "Rencana uji V1 oleh evaluator eksternal menggunakan lembar kerja independen belum dijalankan."},
+    {"no": 32, "category": "Verifikasi & Tata Kelola", "title": "Pengujian perangkat lunak /api/simulate & hitung ulang", "is_core": False, "status": "Terpenuhi", "note": "Terverifikasi lewat test_backend.py serta eksekusi uji lokal V2 (rekonsiliasi <10⁻⁹ kg), V3 (slider What-If), V4, V7, dan V8."},
     {"no": 33, "category": "Verifikasi & Tata Kelola", "title": "Tinjauan sejawat ahli independen (ISO/TS 14071)", "is_core": False, "status": "Belum", "note": "Dijadwalkan pada Fase 4 setelah Gerbang A–C terpenuhi untuk mencapai Klaim Tingkat 2."},
     {"no": 34, "category": "Verifikasi & Tata Kelola", "title": "Pernyataan kesesuaian ISO 14067 di halaman Metodologi", "is_core": False, "status": "Terpenuhi", "note": "36 item checklist beserta ringkasan status ditampilkan transparan pada tab Checklist & Mutu."},
-    {"no": 35, "category": "Verifikasi & Tata Kelola", "title": "Kontrol versi faktor emisi dan metode penetapan standar", "is_core": False, "status": "Sebagian", "note": "Versi metode v1.0 (30 Nov 2026) & versi FE aktif; riwayat rilis FE otomatis antar-periode disempurnakan."},
+    {"no": 35, "category": "Verifikasi & Tata Kelola", "title": "Kontrol versi faktor emisi dan metode penetapan standar", "is_core": False, "status": "Sebagian", "note": "Versi metode v1.1 (1 Des 2026) & versi FE aktif; riwayat rilis FE otomatis antar-periode disempurnakan."},
     {"no": 36, "category": "Verifikasi & Tata Kelola", "title": "Kontrol akses berbasis peran (RBAC 3 peran) aktif", "is_core": False, "status": "Terpenuhi", "note": "Pemisahan akses company, operator (petani), field_admin (admin), serta paspor QR publik berjalan."},
 ]
 
 _VALIDATION_PLAN: list[dict[str, str]] = [
-    {"code": "V1", "name": "Hitung ulang independen manual", "procedure": "Pilih 3 batch acak dan hitung ulang 12 komponen emisi menggunakan lembar kerja independen dari data aktivitas & FE.", "pass_criteria": "Selisih total & per kemasan ≤ 0,1%.", "evidence": "Lembar kerja verifikasi V1 & log perbandingan."},
-    {"code": "V2", "name": "Uji paritas perangkat lunak inti", "procedure": "Jalankan uji otomatis yang membandingkan respons API dengan keluaran langsung fungsi hitung pusat untuk seluruh batch.", "pass_criteria": "Selisih = 0,00 kg CO₂e dan status audit 100% identik.", "evidence": "Log lulus test_backend.py & laporan CI."},
-    {"code": "V3", "name": "Validasi skenario simulasi What-If", "procedure": "Uji pengurangan terukur pupuk N, LPG, listrik, dan kemasan via POST /api/simulate melawan perhitungan manual.", "pass_criteria": "Selisih baseline & skenario ≤ 0,02 kg CO₂e.", "evidence": "Hasil uji paritas simulasi backend."},
-    {"code": "V4", "name": "Audit sumber & versi GWP faktor emisi", "procedure": "Verifikasi dokumen asli ESDM/JCM (grid Sumatera), konversi IPCC 2006 ke AR6, dan penggantian 4 FE asumsi.", "pass_criteria": "100% FE berstatus Bersumber dengan satu versi GWP AR6.", "evidence": "Arsip PDF rujukan & Register FE v2."},
-    {"code": "V5", "name": "Pemeriksaan kelengkapan ID & 6 tahap", "procedure": "Periksa integritas relasi ID panen–green–roasting–kemasan pada seluruh batch aktif di basis data.", "pass_criteria": "Cakupan rantai lengkap ≥ 98% batch tanpa relasi yatim.", "evidence": "Ringkasan integritas state & log audit."},
-    {"code": "V6", "name": "Uji neraca massa antar-tahap (ε)", "procedure": "Evaluasi galat massa ε = |Σm_out − k·Σm_in| / (k·Σm_in) dari ceri panen hingga kemasan 200 g serta aturan R1–R4.", "pass_criteria": "Nilai ε ≤ 5% pada setiap tahap transformasi.", "evidence": "Laporan audit R1–R8 & metrik Sankey."},
-    {"code": "V7", "name": "Audit konsistensi penyebut unit fungsional", "procedure": "Bandingkan penyebut kg sangrai vs jumlah kemasan × 0,2 kg serta verifikasi konversi setara green coffee (I_GC).", "pass_criteria": "Deviasi penyebut teridentifikasi (0% selisih tak tercatat).", "evidence": "Laporan rekonsiliasi penyebut intensitas."},
-    {"code": "V8", "name": "Verifikasi kalibrasi & alat ukur lapangan", "procedure": "Periksa sertifikat tera timbangan (OIML R76) dan meteran listrik/gas di roastery serta unit pascapanen.", "pass_criteria": "Semua alat ukur utama terkalibrasi aktif.", "evidence": "Salinan sertifikat tera/kalibrasi."},
-    {"code": "V9", "name": "Simulasi penarikan kembali (recall test)", "procedure": "Uji penelusuran mundur dan maju dari satu kode QR kemasan eceran ke seluruh lot kebun & batch sejenis.", "pass_criteria": "Waktu penelusuran lengkap ≤ 1 jam.", "evidence": "Berita acara latihan simulasi recall."},
-    {"code": "V10", "name": "Analisis ketidakpastian & sensitivitas", "procedure": "Jalankan simulasi Monte Carlo (GUM) untuk rentang ketidakpastian CFP serta uji sensitivitas alokasi kulit ceri.", "pass_criteria": "Interval kepercayaan 95% (target ±30%) terdokumentasi.", "evidence": "Laporan Fase 2 analisis ketidakpastian."},
-    {"code": "V11", "name": "Uji silang bukti primer mitra rantai", "procedure": "Cocokkan sampel acak data aktivitas yang diinput operator dengan struk LPG, tagihan kWh, dan nota pengiriman.", "pass_criteria": "100% sampel sesuai dokumen sumber & berlabel asal data.", "evidence": "Sampel bukti transaksi terlampir."},
-    {"code": "V12", "name": "Tinjauan sejawat & verifikasi eksternal", "procedure": "Serahkan paket Metodologi, Register FE, dan hasil V1–V11 ke peninjau independen sesuai ISO/TS 14071 / ISO 14064-3.", "pass_criteria": "Seluruh temuan kritis ditutup; pernyataan tinjauan terbit.", "evidence": "Laporan Critical Review / Sertifikat Verifikasi."},
+    {"code": "V1", "name": "Hitung ulang independen manual", "procedure": "Pilih 3 batch acak dan hitung ulang 12 komponen emisi menggunakan lembar kerja independen dari data aktivitas & FE.", "pass_criteria": "Selisih total & per kemasan ≤ 0,1%.", "evidence": "Lembar kerja verifikasi V1 & log perbandingan.", "execution_status": "Terjadwal"},
+    {"code": "V2", "name": "Rekonsiliasi Total", "procedure": "Verifikasi jumlah 12 komponen = 6 tahap = total batch serta konsistensi total agregat Beranda dan paritas mesin hitung produksi.", "pass_criteria": "Selisih antar-penjumlahan ≤ 10⁻⁶ kg CO₂e dan status audit 100% identik.", "evidence": "Hasil eksekusi validasi/uji_validasi.py (selisih maks < 10⁻⁹ kg CO₂e) & test_backend.py.", "execution_status": "Lulus (lokal)"},
+    {"code": "V3", "name": "Uji Perangkat Lunak & Slider What-If", "procedure": "Uji pengali 0, pengali 1, dan skenario slider Pupuk N, Listrik, Kemasan, serta LPG (0% → maks → 0%) pada mesin hitung & /api/simulate.", "pass_criteria": "Pengali 0 = nol, pengali 1 = dasar, dan penurunan skenario sesuai kontribusi teoretis.", "evidence": "Log eksekusi validasi/uji_validasi.py (V3) & test_backend.py.", "execution_status": "Lulus (lokal)"},
+    {"code": "V4", "name": "Neraca Massa per Tahap ε ≤ 5%", "procedure": "Evaluasi galat massa ε = |Σm_out − k·Σm_in| / (k·Σm_in) dari ceri → green bean → roasting & pantau kemasan 200 g vs sangrai.", "pass_criteria": "Seluruh lot memenuhi ε ≤ 5% pada konversi utama & audit R1–R4.", "evidence": "Hasil eksekusi validasi/uji_validasi.py (V4 baseline).", "execution_status": "Lulus (baseline)"},
+    {"code": "V5", "name": "Audit sumber FE & verifikasi dokumen ESDM/JCM", "procedure": "Konfirmasi dokumen asli ESDM (grid Sumatera), cek silang N₂O = 273 di IPCC AR6 WG1 Bab 7, dan ganti 4 FE berstatus Asumsi.", "pass_criteria": "100% FE berstatus Bersumber dan tersinkron ke IPCC AR6.", "evidence": "Arsip dokumen rujukan & Register FE pembaruan Fase 2.", "execution_status": "Terjadwal"},
+    {"code": "V6", "name": "Pemeriksaan kelengkapan ID 6 tahap & penyebut unit", "procedure": "Periksa kelengkapan relasi panen–green–roasting–kemasan serta rekonsiliasi penyebut kg sangrai vs kemasan × 0,2 kg.", "pass_criteria": "Cakupan rantai lengkap ≥ 98% & deviasi penyebut teridentifikasi.", "evidence": "Ringkasan integritas state & laporan rekonsiliasi penyebut.", "execution_status": "Terjadwal"},
+    {"code": "V7", "name": "Ketidakpastian Monte Carlo", "procedure": "Jalankan simulasi Monte Carlo (1.000 iterasi, aktivitas ±5%, seed 42) di atas mesin hitung produksi serta analisis pemicu Spearman².", "pass_criteria": "CI 95%, U_rel (target ±30%), CV, dan kontributor ketidakpastian utama terdokumentasi.", "evidence": "Hasil eksekusi validasi/mc_v7.py (median 458,0 g/kemasan; U_rel ±8,35%; CV 4,4%).", "execution_status": "Selesai (baseline)"},
+    {"code": "V8", "name": "Benchmark Literatur", "procedure": "Bandingkan intensitas setara green coffee (I_GC = I_sangrai × y_sangrai) terhadap Cirad (Des 2023) & Cornelius dkk. (2024).", "pass_criteria": "Hasil berada dalam kisaran literatur dengan catatan batas sistem LUC & karbon biogenik.", "evidence": "Perbandingan terhadap Cirad (median 3,6; rentang 0,15–14,5) & Cornelius dkk. (2,18 ± 2,04).", "execution_status": "Selesai (baseline)"},
+    {"code": "V9", "name": "Verifikasi kalibrasi alat ukur & simulasi recall", "procedure": "Periksa sertifikat tera timbangan (OIML R76), meteran energi, dan uji telusur QR mundur–maju hingga lot kebun.", "pass_criteria": "Alat ukur utama terkalibrasi & waktu penelusuran lengkap ≤ 1 jam.", "evidence": "Salinan sertifikat tera & berita acara latihan recall.", "execution_status": "Terjadwal"},
+    {"code": "V10", "name": "Pemetaan poligon plot & uji bebas deforestasi", "procedure": "Kumpulkan koordinat/poligon kebun mitra dan lakukan uji potong spasial terhadap batas tanggal 31 Des 2020 (EUDR).", "pass_criteria": "100% plot tergeolokasi tingkat poligon & bebas deforestasi.", "evidence": "Layer poligon GeoJSON & laporan verifikasi spasial Fase 3.", "execution_status": "Terjadwal"},
+    {"code": "V11", "name": "Uji silang bukti primer mitra rantai", "procedure": "Cocokkan sampel acak data aktivitas yang diinput operator dengan struk LPG, tagihan kWh, dan nota pengiriman.", "pass_criteria": "100% sampel sesuai dokumen sumber & berlabel asal data.", "evidence": "Sampel bukti transaksi terlampir.", "execution_status": "Terjadwal"},
+    {"code": "V12", "name": "Tinjauan sejawat & verifikasi eksternal", "procedure": "Serahkan paket Metodologi, Register FE, dan hasil V1–V11 ke peninjau independen sesuai ISO/TS 14071 / ISO 14064-3.", "pass_criteria": "Seluruh temuan kritis ditutup; pernyataan tinjauan terbit.", "evidence": "Laporan Critical Review / Sertifikat Verifikasi.", "execution_status": "Terjadwal"},
 ]
 
 _ROADMAP_PHASES: list[dict[str, Any]] = [
@@ -409,7 +409,7 @@ _ROADMAP_PHASES: list[dict[str, Any]] = [
         "phase": 1,
         "name": "Fase 1 — Perapian Dasar & Penetapan Standar",
         "status": "Berjalan",
-        "focus": "Penetapan CFP parsial, prinsip & hierarki data, register FE berversi, 36 item checklist, dan 12 rencana uji validasi.",
+        "focus": "Penetapan CFP parsial, prinsip & hierarki data, register FE berversi, 36 item checklist, dan uji awal V2–V4, V7, V8.",
         "gate": "Gerbang A — Kesiapan Klaim Tingkat 1",
         "gate_criteria": "Seluruh item inti dokumentasi terpenuhi dan uji hitung ulang V1–V3 lulus.",
     },
@@ -417,15 +417,15 @@ _ROADMAP_PHASES: list[dict[str, Any]] = [
         "phase": 2,
         "name": "Fase 2 — Penguatan Data & Ketidakpastian",
         "status": "Berikutnya",
-        "focus": "Penggantian 4 FE asumsi dengan data terukur/resmi, verifikasi dokumen ESDM/JCM, harmonisasi AR6, dan Monte Carlo.",
+        "focus": "Penggantian 4 FE berstatus Asumsi dengan data terukur/resmi, cek rilis ESDM & WG1 Bab 7, harmonisasi AR6, dan finalisasi Monte Carlo.",
         "gate": "Gerbang B — Data Siap",
-        "gate_criteria": "100% FE bersumber AR6, ketidakpastian ±30% terhitung, dan penandaan asal data aktif.",
+        "gate_criteria": "100% FE bersumber AR6, ketidakpastian ±30% terhitung pada FE terukur, dan penandaan asal data aktif.",
     },
     {
         "phase": 3,
         "name": "Fase 3 — Ketertelusuran Lanjut & Geolokasi",
         "status": "Direncanakan",
-        "focus": "Pengumpulan poligon plot EUDR, uji deforestasi 31 Des 2020, implementasi GS1/EPCIS, dan simulasi recall ≤1 jam.",
+        "focus": "Pengumpulan poligon plot EUDR, uji deforestasi 31 Des 2020, implementasi GS1/EPCIS 2.0, dan simulasi recall ≤1 jam.",
         "gate": "Gerbang C — Rantai Siap",
         "gate_criteria": "100% plot tergeolokasi, galat neraca massa ε ≤ 5%, dan uji recall V9 lulus.",
     },
@@ -438,6 +438,140 @@ _ROADMAP_PHASES: list[dict[str, Any]] = [
         "gate_criteria": "Laporan tinjauan sejawat (Tingkat 2) atau sertifikat verifikasi eksternal (Tingkat 3) terbit.",
     },
 ]
+
+_VERIFIED_REFERENCES: list[dict[str, str]] = [
+    {
+        "item": "GWP CH₄ (IPCC AR6 GWP100)",
+        "result": "CH₄ biogenik/non-fosil 27,0; CH₄ fosil 29,8",
+        "source": "GHG Protocol (Agu 2024); GHG Management Institute (Tabel 7.15 AR6)",
+        "status": "Terverifikasi",
+    },
+    {
+        "item": "Standar Cupping SCA",
+        "result": "Seri CVA 2024 (SCA-102, SCA-103-2024, SCA-104) menggantikan protokol 2004",
+        "source": "sca.coffee; SCA-103-2024; Daily Coffee News (Nov 2024)",
+        "status": "Terverifikasi",
+    },
+    {
+        "item": "Benchmark Literatur Cirad (V8)",
+        "result": "Median 3,6 kg CO₂e/kg kopi hijau (34 studi; rentang 0,15–14,5)",
+        "source": "Cirad, Review on Green Coffee Carbon Footprint (Des 2023)",
+        "status": "Terverifikasi",
+    },
+    {
+        "item": "Benchmark Meta-Analisis (V8)",
+        "result": "Median 2,18 ± 2,04 kg CO₂e/kg biji hijau",
+        "source": "Cornelius dkk. 2024 (Environ. Rev. 2025)",
+        "status": "Terverifikasi",
+    },
+    {
+        "item": "Edisi GS1 EPCIS / CBV",
+        "result": "EPCIS & CBV 2.0 (v2.0.1); CBV 2.0 = ISO/IEC 19988:2024; EPCIS 2.1 rencana akhir 2026",
+        "source": "ref.gs1.org; iso.org/standard/85558.html",
+        "status": "Terverifikasi (sebagian)",
+    },
+    {
+        "item": "GWP N₂O (IPCC AR6)",
+        "result": "273 (GWP100)",
+        "source": "Menunggu cek silang langsung ke IPCC AR6 WG1 Bab 7",
+        "status": "Perlu cek ulang",
+    },
+    {
+        "item": "FE Listrik Sistem Sumatera",
+        "result": "0,94 kg CO₂e/kWh (data 2019)",
+        "source": "Menunggu rilis terbaru resmi Ditjen Gatrik ESDM (combined margin)",
+        "status": "Perlu cek ulang",
+    },
+]
+
+_VALIDATION_RESULTS: dict[str, Any] = {
+    "executed_at": "1 Desember 2026",
+    "scope_note": (
+        "Dijalankan pada mesin hitung produksi (12 komponen, 227 batch valid baseline). "
+        "Empat FE masih berstatus Asumsi dan 7 dari 8 rentang ketidakpastian masih usulan "
+        "(kecuali N_LAPANGAN bersumber EF1 0,016; CI 95% 0,013–0,019)."
+    ),
+    "benchmark_boundary_note": (
+        "Batas sistem dashboard saat ini belum mencakup perubahan penggunaan lahan (LUC) "
+        "dan penyerapan karbon biogenik sehingga perbandingan V8 dibaca dengan catatan batas."
+    ),
+    "tests_summary": [
+        {
+            "code": "V2",
+            "name": "Rekonsiliasi Total",
+            "status": "Lulus",
+            "summary": "Jumlah 12 komponen = 6 tahap = total batch (selisih maks < 10⁻⁹ kg CO₂e) dan total agregat Beranda konsisten (< 10⁻⁶ kg CO₂e).",
+        },
+        {
+            "code": "V3",
+            "name": "Uji Perangkat Lunak & Slider What-If",
+            "status": "Lulus",
+            "summary": "Pengali 0 menghasilkan emisi 0, pengali 1 sama dengan dasar, dan skenario slider Pupuk N, Listrik, Kemasan, serta LPG (0% → maks → 0%) sesuai kontribusi teoretis.",
+        },
+        {
+            "code": "V4",
+            "name": "Neraca Massa per Tahap ε ≤ 5%",
+            "status": "Lulus (baseline)",
+            "summary": "Seluruh lot memenuhi galat ≤ 5% pada tahap ceri → green bean, green bean → roasting, dan susut roasting. Selisih kemasan 200 g vs berat sangrai tercatat sebagai indikator informatif.",
+        },
+        {
+            "code": "V7",
+            "name": "Ketidakpastian Monte Carlo",
+            "status": "Selesai (baseline)",
+            "summary": "1.000 iterasi (aktivitas ±5%, seed 42): median 458,0 g CO₂e/kemasan (CI 95%: 421,6–498,0 g; U_rel ±8,35%; CV 4,4%).",
+        },
+        {
+            "code": "V8",
+            "name": "Benchmark Literatur",
+            "status": "Terverifikasi (dengan catatan batas)",
+            "summary": "Intensitas setara green coffee (I_GC = I_sangrai × y_sangrai) dibandingkan terhadap Cirad (median 3,6; rentang 0,15–14,5 kg CO₂e/kg) dan Cornelius dkk. 2024 (2,18 ± 2,04 kg CO₂e/kg); batas sistem dashboard belum mencakup perubahan penggunaan lahan (LUC) dan penyerapan karbon.",
+        },
+    ],
+    "monte_carlo_v7": {
+        "iterations": 1000,
+        "activity_uncertainty_pct": 5,
+        "batches_evaluated": 227,
+        "runtime_sec": 3.8,
+        "cv_pct": 4.4,
+        "u_rel_pct": 8.35,
+        "metrics": {
+            "total_kg": {
+                "label": "Total (kg CO₂e)",
+                "unit": "kg CO₂e",
+                "baseline": 9360,
+                "median": 9547.56,
+                "p5_p95": [8898.74, 10276.23],
+                "ci95": [8788.58, 10382.35],
+            },
+            "per_kg_roast": {
+                "label": "Per kg sangrai",
+                "unit": "kg CO₂e/kg",
+                "baseline": 2.187,
+                "median": 2.231,
+                "p5_p95": [2.079, 2.401],
+                "ci95": [2.053, 2.426],
+            },
+            "per_package_g": {
+                "label": "Per kemasan 200 g",
+                "unit": "g CO₂e/kemasan",
+                "baseline": 448.9,
+                "median": 457.98,
+                "p5_p95": [426.86, 492.94],
+                "ci95": [421.58, 498.03],
+            },
+        },
+        "uncertainty_drivers": [
+            {"name": "FE TRUK", "share_pct": 29.9, "tag": "Faktor [Asumsi]"},
+            {"name": "FE N_LAPANGAN", "share_pct": 24.2, "tag": "Faktor [Bersumber]"},
+            {"name": "FE N_PRODUKSI", "share_pct": 22.7, "tag": "Faktor [Asumsi]"},
+            {"name": "FE FILM", "share_pct": 14.1, "tag": "Faktor [Asumsi]"},
+            {"name": "FE LISTRIK", "share_pct": 3.3, "tag": "Faktor [Cek ulang]"},
+            {"name": "FE KARDUS", "share_pct": 1.4, "tag": "Faktor [Asumsi]"},
+            {"name": "FE LPG", "share_pct": 1.2, "tag": "Faktor [Bersumber]"},
+            {"name": "Aktivitas Pupuk: N₂O di lahan", "share_pct": 0.8, "tag": "Aktivitas"},
+        ],
+    },
+}
 
 
 def _read_secret(key: str) -> str | None:
@@ -1368,8 +1502,8 @@ class AgroTraceService:
                 "name": "Ketidakpastian relatif CFP",
                 "formula": "Simulasi Monte Carlo 95% CI (GUM)",
                 "target": "Target ±30%",
-                "current_value": "Belum dihitung (Fase 2)",
-                "status": "Fase 2",
+                "current_value": "±8,35% (CV 4,4%; baseline MC 1.000 iterasi, target ±30%)",
+                "status": "Sebagian",
             },
             {
                 "id": "QI-8",
@@ -1441,15 +1575,17 @@ class AgroTraceService:
                 "standard_meta": _STANDARD_META,
                 "claim_levels": _CLAIM_LEVELS,
                 "standards_map": _STANDARDS_MAP,
+                "verified_references": _VERIFIED_REFERENCES,
                 "quality_indicators": quality_indicators,
                 "compliance_checklist": {
-                    "baseline_date": "30 November 2026",
+                    "baseline_date": "1 Desember 2026",
                     "total_items": len(_COMPLIANCE_ITEMS),
                     "core_items_count": sum(1 for item in _COMPLIANCE_ITEMS if item["is_core"]),
                     "summary": checklist_summary,
                     "items": _COMPLIANCE_ITEMS,
                 },
                 "validation_plan": _VALIDATION_PLAN,
+                "validation_results": _VALIDATION_RESULTS,
                 "roadmap_phases": _ROADMAP_PHASES,
             }
         )
